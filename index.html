@@ -766,8 +766,8 @@
                     </div>
                   </div>
 
-                  <!-- Top Module 30s Timer Card -->
-                  <div class="module-timer-card" id="moduleTimerCard">
+                  <!-- Top Module 30s Timer Pill -->
+                  <div class="module-timer-pill" id="moduleTimerCard">
                     <div class="timer-ring-wrapper">
                       <svg class="timer-ring-svg" viewBox="0 0 44 44">
                         <circle class="timer-ring-bg" cx="22" cy="22" r="18"></circle>
@@ -2892,12 +2892,31 @@
             <!-- SCREEN 10: ADMIN PORTAL (USERS & ACCESS)   -->
             <!-- ========================================== -->
             <div class="screen-view" id="adminScreenView">
-              <div class="card" style="padding: 24px;">
-                <div class="screen-hero-header" style="margin-bottom: 20px;">
+              <div class="admin-portal-workbench">
+                <div class="screen-hero-header" style="margin-bottom: 6px;">
                   <div>
-                    <h2 class="view-title">Users &amp; Access Control</h2>
-                    <p class="view-subtitle">Authorize team members, manage role privileges, and assign cohort learning
-                      programmes.</p>
+                    <h2 class="view-title">Platform Directory &amp; Access Control</h2>
+                    <p class="view-subtitle">Authorize team members, manage role privileges, and inspect cohort memberships.</p>
+                  </div>
+                </div>
+
+                <!-- Admin KPI Metric Ribbon (Tabular Figures) -->
+                <div class="admin-workbench-kpis">
+                  <div class="admin-kpi-chip">
+                    <span style="color:var(--text-muted); font-size:11px; text-transform:uppercase; font-weight:700;">Total Directory</span>
+                    <span id="adminStatTotalUsers" class="admin-kpi-val">0</span>
+                  </div>
+                  <div class="admin-kpi-chip">
+                    <span style="color:var(--text-muted); font-size:11px; text-transform:uppercase; font-weight:700;">Active</span>
+                    <span id="adminStatActiveUsers" class="admin-kpi-val" style="color:var(--accent-primary);">0</span>
+                  </div>
+                  <div class="admin-kpi-chip">
+                    <span style="color:var(--text-muted); font-size:11px; text-transform:uppercase; font-weight:700;">Pending Review</span>
+                    <span id="adminStatPendingUsers" class="admin-kpi-val" style="color:#f59e0b;">0</span>
+                  </div>
+                  <div class="admin-kpi-chip">
+                    <span style="color:var(--text-muted); font-size:11px; text-transform:uppercase; font-weight:700;">Invited</span>
+                    <span id="adminStatInvitedUsers" class="admin-kpi-val">0</span>
                   </div>
                 </div>
 
@@ -2924,8 +2943,8 @@
                     style="padding: 6px 14px; font-size: 12px; flex-shrink: 0;">Review Pending</button>
                 </div>
 
-                <!-- Invite User Card (Single & Bulk) -->
-                <div class="admin-invite-card">
+                <!-- Invite User Panel (Single & Bulk) -->
+                <div class="workbench-panel" style="padding: 18px 20px;">
                   <div class="admin-tab-nav">
                     <button type="button" class="admin-tab-nav-btn active" id="adminTabSingleInviteBtn">Single User
                       Invite</button>
@@ -3054,12 +3073,12 @@
                 </div>
 
                 <!-- All Users & Invites Section -->
-                <div>
+                <div class="workbench-panel" style="padding: 18px 20px;">
                   <div
                     style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 12px;">
                     <h3 style="font-size: 16px; font-weight: 700;">Platform Directory &amp; Access Status</h3>
                     <span id="adminUsersCountChip"
-                      style="font-size: 12px; color: var(--text-muted); background: rgba(255,255,255,0.03); padding: 4px 10px; border-radius: 9999px; border: 1px solid var(--border-subtle);">0
+                      style="font-size: 12px; color: var(--text-muted); background: rgba(255,255,255,0.03); padding: 4px 10px; border-radius: 9999px; border: 1px solid var(--border-subtle); font-variant-numeric: tabular-nums;">0
                       entries</span>
                   </div>
 
@@ -3067,14 +3086,14 @@
                   <div
                     style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 16px;">
                     <input type="text" id="adminUserSearchInput" class="form-text-input"
-                      placeholder="Search by name or email...">
-                    <select id="adminFilterRole" class="form-text-input">
+                      placeholder="Search by name or email..." style="height:36px;">
+                    <select id="adminFilterRole" class="form-text-input" style="height:36px;">
                       <option value="">All Roles</option>
                       <option value="intern">Intern</option>
                       <option value="instructor">Instructor</option>
                       <option value="admin">Admin</option>
                     </select>
-                    <select id="adminFilterProg" class="form-text-input">
+                    <select id="adminFilterProg" class="form-text-input" style="height:36px;">
                       <option value="">All Programmes &amp; Roles</option>
                       <optgroup label="Human Resources &amp; Admin">
                         <option value="hr-intern">HR Intern</option>
@@ -3103,7 +3122,7 @@
                         <option value="10000000-0000-0000-0000-000000000005">Business Development</option>
                       </optgroup>
                     </select>
-                    <select id="adminFilterStatus" class="form-text-input">
+                    <select id="adminFilterStatus" class="form-text-input" style="height:36px;">
                       <option value="">All Statuses</option>
                       <option value="active">Active</option>
                       <option value="pending">Pending Approval</option>

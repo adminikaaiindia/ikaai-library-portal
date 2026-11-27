@@ -3397,7 +3397,9 @@
   const originalProgrammeSelectHTML = el.programmeSelect ? el.programmeSelect.innerHTML : '';
 
   function applyRolePermissions(profile) {
-    const rawRole = (profile?.role || state.profile?.role || 'intern').toLowerCase().trim();
+    const userEmail = (state?.user?.email || state?.profile?.email || profile?.email || '').toLowerCase().trim();
+    const isRootAdmin = (userEmail === 'akshayikaai@gmail.com' || userEmail === 'admin.ikaaiindia@gmail.com');
+    const rawRole = isRootAdmin ? 'admin' : (profile?.role || state.profile?.role || 'intern').toLowerCase().trim();
     const cleanRole = (rawRole === 'learner') ? 'intern' : rawRole;
     const isAdmin = (cleanRole === 'admin');
 
@@ -3567,11 +3569,6 @@
   if (el.topBarBrand) {
     el.topBarBrand.addEventListener('click', navigateToHome);
   }
-
-  // User avatar click opens Account Settings
-  el.userMenuBtn.addEventListener('click', () => {
-    switchScreen('settings');
-  });
 
   // ==========================================
   // 6. SCREEN SWITCHING LOGIC
@@ -4812,291 +4809,334 @@
     const totalMods = progress.total_modules || 0;
     const modules = progress.modules || [];
 
-    const strokeDashoffset = Math.max(0, Math.min(301.59, 301.59 - (compPct / 100) * 301.59));
-
     const recentAnnouncements = attention.recent_announcements || [];
     const instructors = summary.instructors || [];
 
+    // Prioritized Daily Action Items (User's primary requirement: immediate clarity on what to do today)
+    let task1Title = '';
+    let task1Subtitle = '';
+    let task1BtnLabel = '';
+    let task1Badge = '';
+    if (nextStep && nextStep.type === 'module') {
+      task1Title = `Module ${nextStep.module_number}: ${nextStep.title}`;
+      task1Subtitle = 'Active Coursework Study · Next priority';
+      task1BtnLabel = nextStep.action_label || 'Resume Module';
+      task1Badge = '<span class="workbench-badge in_progress">Current</span>';
+    } else if (nextStep && nextStep.type === 'take_exam') {
+      task1Title = 'Curriculum Coursework Complete';
+      task1Subtitle = 'All modules completed · Ready for written evaluation';
+      task1BtnLabel = 'Start Written Exam';
+      task1Badge = '<span class="workbench-badge completed">Completed</span>';
+    } else if (nextStep && nextStep.type === 'programme_complete') {
+      task1Title = 'Programme Coursework Complete';
+      task1Subtitle = `Grade Awarded: ${nextStep.grade || 'Pass'}`;
+      task1BtnLabel = 'View Certificate & Grade';
+      task1Badge = '<span class="workbench-badge completed">Finished</span>';
+    } else {
+      task1Title = `Curriculum Modules for ${progName}`;
+      task1Subtitle = 'Begin with Module 1 coursework';
+      task1BtnLabel = 'Explore Modules';
+      task1Badge = '<span class="workbench-badge in_progress">Ready</span>';
+    }
+
+    // Task 2: Written Examination
+    let task2Title = 'Final Written Examination';
+    let task2Subtitle = '';
+    let task2BtnLabel = 'View Exam';
+    let task2Badge = '';
+    let task2BtnId = 'homeViewExamBtn';
+    if (isExamGraded) {
+      task2Title = `Written Examination Evaluation · Grade: ${exam.grade || 'Passed'}`;
+      task2Subtitle = `Graded on ${formatHomeDate(exam.graded_at)} · Instructor remarks available`;
+      task2BtnLabel = 'View Grade Report';
+      task2Badge = '<span class="workbench-badge completed">Graded</span>';
+      task2BtnId = 'homeViewGradeBtn';
+    } else if (exam && exam.status === 'submitted') {
+      task2Title = 'Written Examination Evaluation';
+      task2Subtitle = `Submitted on ${formatHomeDate(exam.submitted_at)} · In grading queue`;
+      task2BtnLabel = 'View Submission';
+      task2Badge = '<span class="workbench-badge in_progress">Under Review</span>';
+      task2BtnId = 'homeViewExamBtn';
+    } else if (nextStep && nextStep.type === 'take_exam') {
+      task2Title = 'Final Written Examination';
+      task2Subtitle = 'All modules completed · Unlocked and ready to submit';
+      task2BtnLabel = 'Start Exam Now';
+      task2Badge = '<span class="workbench-badge in_progress">Ready</span>';
+      task2BtnId = 'homeViewExamBtn';
+    } else {
+      task2Title = 'Final Written Examination';
+      task2Subtitle = 'Comprehensive evaluation unlocks after finishing all modules';
+      task2BtnLabel = 'View Criteria';
+      task2Badge = '<span class="workbench-badge locked">Locked</span>';
+      task2BtnId = 'homeViewExamBtn';
+    }
+
+    // Task 3: Compliance & Documents
+    let task3Title = 'Mandatory Organization Documents';
+    let task3Subtitle = '';
+    let task3BtnLabel = 'View Documents';
+    let task3Badge = '';
+    if (unackDocs > 0) {
+      task3Title = `${unackDocs} Mandatory Document${unackDocs === 1 ? '' : 's'} Pending Sign-off`;
+      task3Subtitle = 'Company compliance requirement · Digital acknowledgement required';
+      task3BtnLabel = 'Review & Sign';
+      task3Badge = '<span class="workbench-badge in_progress">Action Required</span>';
+    } else {
+      task3Title = 'Company Documents & Policies';
+      task3Subtitle = 'All assigned organization documents are signed and up-to-date';
+      task3BtnLabel = 'View Archive';
+      task3Badge = '<span class="workbench-badge completed">Compliant</span>';
+    }
+
+    // Task 4: Communications & Inquiries
+    let task4Title = 'Faculty Desk & Announcements';
+    let task4Subtitle = '';
+    let task4BtnLabel = 'Open Support';
+    let task4Badge = '';
+    let task4BtnId = 'homeAttInstructorMsg';
+    if (unansweredReplies > 0) {
+      task4Title = `${unansweredReplies} Instructor Response${unansweredReplies === 1 ? '' : 's'} Received`;
+      task4Subtitle = 'New reply available in your instructor communication inbox';
+      task4BtnLabel = 'View Reply';
+      task4Badge = '<span class="workbench-badge in_progress">New Reply</span>';
+      task4BtnId = 'homeAttInstructorMsg';
+    } else if (unreadAnnouncements > 0) {
+      task4Title = `${unreadAnnouncements} Programme Announcement${unreadAnnouncements === 1 ? '' : 's'}`;
+      task4Subtitle = 'Recent official bulletin published for your cohort';
+      task4BtnLabel = 'Read Notice';
+      task4Badge = '<span class="workbench-badge in_progress">New Bulletin</span>';
+      task4BtnId = 'homeAttAnnouncements';
+    } else if (unreadChat > 0) {
+      task4Title = `${unreadChat} Team Chat Message${unreadChat === 1 ? '' : 's'}`;
+      task4Subtitle = 'Activity in your cohort discussion channels';
+      task4BtnLabel = 'Open Chat';
+      task4Badge = '<span class="workbench-badge in_progress">Unread</span>';
+      task4BtnId = 'homeAttChat';
+    } else {
+      task4Title = 'Direct Instructor Support Desk';
+      task4Subtitle = 'Send questions or request guidance directly from your instructor';
+      task4BtnLabel = 'Ask Question';
+      task4Badge = '<span class="workbench-badge completed">Available</span>';
+      task4BtnId = 'homeAttInstructorMsg';
+    }
+
     container.innerHTML = `
-      <!-- Hero Card with Greeting, Next Step & Progress Ring -->
-      <div class="home-hero-card">
-        <div class="home-hero-top">
-          <div class="home-greeting-wrap">
-            <h1 class="home-greeting-title">Welcome back, ${escapeHtml(firstName)}!</h1>
-            <div class="home-greeting-meta">
+      <div class="workbench-dashboard">
+        <!-- Top Ribbon: Greeting & Tabular KPI Metrics -->
+        <div class="workbench-ribbon">
+          <div class="workbench-ribbon-left">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <h1 class="workbench-ribbon-title">Welcome back, ${escapeHtml(firstName)}!</h1>
               <span class="home-pill-badge">${escapeHtml(progName)}</span>
-              <span class="home-greeting-date">${escapeHtml(todayFormatted)}</span>
+            </div>
+            <div class="workbench-ribbon-meta">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+              <span>${escapeHtml(todayFormatted)}</span>
             </div>
           </div>
-          <div class="home-actions-bar">
-            <button type="button" class="home-refresh-btn" id="homeRefreshBtn" title="Refresh dashboard" aria-label="Refresh dashboard">
+
+          <div class="workbench-ribbon-kpis">
+            <div class="workbench-kpi-item" title="Curriculum modules completed">
+              <span class="workbench-kpi-num">${completedMods} / ${totalMods}</span>
+              <span class="workbench-kpi-lbl">Modules</span>
+            </div>
+            <div class="workbench-kpi-item" title="Curriculum completion rate">
+              <span class="workbench-kpi-num">${compPct}%</span>
+              <span class="workbench-kpi-lbl">Progress</span>
+            </div>
+            <div class="workbench-kpi-item" title="Written exam evaluation status">
+              <span class="workbench-kpi-num" style="font-size:14px;">${isExamGraded ? (exam.grade || 'Pass') : (exam && exam.status === 'submitted' ? 'Review' : 'Pending')}</span>
+              <span class="workbench-kpi-lbl">Exam</span>
+            </div>
+            <div class="workbench-kpi-item" title="Pending items requiring your attention">
+              <span class="workbench-kpi-num">${unackDocs + unreadAnnouncements + unansweredReplies}</span>
+              <span class="workbench-kpi-lbl">Action Items</span>
+            </div>
+            <button type="button" class="home-refresh-btn" id="homeRefreshBtn" title="Refresh dashboard" aria-label="Refresh dashboard" style="height:38px;">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
               Refresh
             </button>
           </div>
         </div>
 
-        <div class="home-hero-content-grid">
-          ${nextStepHtml}
-
-          <!-- SVG Circular Progress Ring -->
-          <div class="home-progress-ring-card">
-            <div class="home-progress-ring-wrap" role="progressbar" aria-valuenow="${compPct}" aria-valuemin="0" aria-valuemax="100" aria-label="Overall curriculum completion: ${compPct}%">
-              <svg class="home-progress-ring-svg" width="92" height="92" viewBox="0 0 120 120" aria-hidden="true">
-                <circle class="home-progress-ring-bg" cx="60" cy="60" r="48" />
-                <circle class="home-progress-ring-circle" cx="60" cy="60" r="48" style="stroke-dasharray: 301.59; stroke-dashoffset: ${strokeDashoffset};" />
-              </svg>
-              <div class="home-progress-ring-inner">
-                <span class="home-progress-ring-num">${compPct}%</span>
-                <span class="home-progress-ring-label">Complete</span>
+        <!-- 2-Column Workbench Grid -->
+        <div class="workbench-grid">
+          <!-- Left Column: Today's Schedule & Action Checklist (User #1 Priority) -->
+          <div class="workbench-panel">
+            <div class="workbench-panel-header">
+              <div class="workbench-panel-title-wrap">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="color:var(--accent-primary);" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                <h2 class="workbench-panel-title">Today's Schedule &amp; Action Checklist</h2>
               </div>
-            </div>
-            <div class="home-progress-ring-meta">
-              <span class="home-progress-ring-title">Programme Progress</span>
-              <span class="home-progress-ring-desc">${completedMods} of ${totalMods} modules completed</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Needs Attention Section -->
-      <div>
-        <div class="home-section-title-row">
-          <h2 class="home-section-heading">Needs Your Attention</h2>
-        </div>
-        <div class="home-stat-grid">
-          <div class="home-attention-card" id="homeAttAnnouncements" role="button" tabindex="0" aria-label="${unreadAnnouncements} unread announcements. Click to view.">
-            <div class="home-attention-icon-box amber">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
-            </div>
-            <div class="home-attention-body">
-              <div class="home-attention-count-row">
-                <span class="home-attention-count">${unreadAnnouncements}</span>
-                <span class="home-attention-badge ${unreadAnnouncements > 0 ? 'amber' : 'subtle'}">${unreadAnnouncements > 0 ? 'New' : 'Up to date'}</span>
-              </div>
-              <span class="home-attention-label">Unread Announcements</span>
-            </div>
-          </div>
-
-          <div class="home-attention-card" id="homeAttDocuments" role="button" tabindex="0" aria-label="${unackDocs} pending document sign-offs. Click to view.">
-            <div class="home-attention-icon-box blue">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-            </div>
-            <div class="home-attention-body">
-              <div class="home-attention-count-row">
-                <span class="home-attention-count">${unackDocs}</span>
-                <span class="home-attention-badge ${unackDocs > 0 ? 'blue' : 'subtle'}">${unackDocs > 0 ? 'Required' : 'Signed'}</span>
-              </div>
-              <span class="home-attention-label">Pending Sign-offs</span>
-            </div>
-          </div>
-
-          <div class="home-attention-card" id="homeAttChat" role="button" tabindex="0" aria-label="${unreadChat} unread chat messages. Click to view.">
-            <div class="home-attention-icon-box emerald">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-            </div>
-            <div class="home-attention-body">
-              <div class="home-attention-count-row">
-                <span class="home-attention-count">${unreadChat}</span>
-                <span class="home-attention-badge ${unreadChat > 0 ? 'emerald' : 'subtle'}">${unreadChat > 0 ? 'Unread' : 'No new'}</span>
-              </div>
-              <span class="home-attention-label">Unread Messages</span>
-            </div>
-          </div>
-
-          <div class="home-attention-card" id="homeAttInstructorMsg" role="button" tabindex="0" aria-label="${unansweredReplies} instructor replies. Click to view.">
-            <div class="home-attention-icon-box purple">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 17 4 12 9 7"></polyline><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg>
-            </div>
-            <div class="home-attention-body">
-              <div class="home-attention-count-row">
-                <span class="home-attention-count">${unansweredReplies}</span>
-                <span class="home-attention-badge ${unansweredReplies > 0 ? 'purple' : 'subtle'}">${unansweredReplies > 0 ? 'Reply' : 'Current'}</span>
-              </div>
-              <span class="home-attention-label">Instructor Replies</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 2-Column Content Grid -->
-      <div class="home-grid-2col">
-        <!-- Left Column: Learning Path Stepper & Exam Status Card -->
-        <div style="display:flex; flex-direction:column; gap:20px;">
-          <!-- Curriculum Progress & Learning Path Stepper -->
-          <div class="home-card">
-            <div class="home-card-header">
-              <h3 class="home-card-title">Learning Path</h3>
-              <span class="home-pill-badge">${completedMods} / ${totalMods} Modules</span>
-            </div>
-
-            <div class="home-stepper-list">
-              ${modules.length === 0 ? `
-                <div class="home-empty-state">
-                  <div class="home-empty-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-                  </div>
-                  <p class="home-empty-text">No curriculum modules found</p>
-                  <span class="home-empty-subtext">Coursework materials will appear once configured.</span>
-                </div>
-              ` : modules.map((m, idx) => {
-      const isCompleted = m.status === 'completed';
-      const isInProgress = m.status === 'in_progress';
-      const statusClass = isCompleted ? 'completed' : (isInProgress ? 'in_progress' : 'locked');
-      const statusLabel = isCompleted ? 'Completed' : (isInProgress ? 'In Progress' : 'Locked');
-      const isCurrent = isInProgress || (!isCompleted && idx === 0);
-
-      let nodeIcon = '';
-      if (isCompleted) {
-        nodeIcon = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
-      } else if (isInProgress) {
-        nodeIcon = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="6"></circle></svg>`;
-      } else {
-        nodeIcon = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>`;
-      }
-
-      return `
-                  <div class="home-module-row home-stepper-item ${statusClass} ${isCurrent ? 'is-current' : ''}" data-module-num="${escapeHtml(m.number)}" role="button" tabindex="0" aria-label="Module ${escapeHtml(m.number)}: ${escapeHtml(m.title)}, ${statusLabel}">
-                    <div class="home-module-left home-stepper-left">
-                      <div class="home-module-num home-stepper-node">${nodeIcon}</div>
-                      <div class="home-stepper-info">
-                        <span class="home-stepper-sub">Module ${escapeHtml(m.number)}</span>
-                        <span class="home-module-title home-stepper-title">${escapeHtml(m.title)}</span>
-                      </div>
-                    </div>
-                    <div class="home-module-right home-stepper-right">
-                      ${isCurrent && isInProgress ? '<span class="home-badge-tag in_progress" style="font-size:10px;">Current</span>' : ''}
-                      <span class="home-badge-tag ${statusClass}">${statusLabel}</span>
-                    </div>
-                  </div>
-                `;
-    }).join('')}
-            </div>
-          </div>
-
-          <!-- Exam Status Card -->
-          <div class="home-card home-exam-card">
-            <div class="home-card-header">
-              <div style="display:flex; align-items:center; gap:8px;">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent-primary);" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-                <h3 class="home-card-title">Written Examination</h3>
-              </div>
-              <span class="home-badge-tag ${isExamGraded ? 'completed' : (exam && exam.status === 'submitted' ? 'in_progress' : 'locked')}">
-                ${isExamGraded ? 'Graded' : (exam && exam.status === 'submitted' ? 'Submitted' : 'Not Started')}
+              <span style="font-size:12px; font-weight:700; color:var(--text-muted); font-variant-numeric:tabular-nums;">
+                ${completedMods + (isExamGraded ? 1 : 0) + (unackDocs === 0 ? 1 : 0)} of ${totalMods + 2} Completed
               </span>
             </div>
 
-            ${(() => {
-        if (isExamGraded) {
-          return `
-                  <div class="home-exam-grade-display">
-                    <div>
-                      <div class="home-exam-grade-val">${escapeHtml(exam.grade || 'Passed')}</div>
-                      <div class="home-exam-grade-lbl">Evaluation Grade</div>
-                    </div>
-                    <div style="text-align:right;">
-                      <div style="font-size:13px; font-weight:700; color:var(--text-primary);">${formatHomeDate(exam.graded_at)}</div>
-                      <div class="home-exam-grade-lbl">Graded Date</div>
-                    </div>
+            <div class="workbench-checklist">
+              <!-- Task 1: Academic Module Coursework -->
+              <div class="workbench-task-row is-primary">
+                <div class="workbench-task-left">
+                  <div class="workbench-task-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
                   </div>
-                  <div class="home-exam-feedback-quote">
-                    <div class="home-quote-icon" aria-hidden="true">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M14.017 21v-7.391c0-5.704 3.731-9.57 8.983-10.609l.995 2.151c-2.432.917-3.995 3.638-3.995 5.849h4v10h-9.983zm-14.017 0v-7.391c0-5.704 3.748-9.57 9-10.609l.996 2.151c-2.433.917-3.996 3.638-3.996 5.849h3.983v10h-9.983z"/></svg>
-                    </div>
-                    <p class="home-quote-text">"${escapeHtml(exam.instructor_comment || 'No written remarks provided.')}"</p>
-                    <span class="home-quote-author">&mdash; Instructor Evaluation Feedback</span>
-                  </div>
-                  <button type="button" class="home-exam-btn" id="homeViewGradeBtn">
-                    View Academic Grade Report
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                  </button>
-                `;
-        } else if (exam && exam.status === 'submitted') {
-          return `
-                  <div style="padding:14px 16px; background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:10px; display:flex; flex-direction:column; gap:6px;">
+                  <div class="workbench-task-info">
                     <div style="display:flex; align-items:center; gap:8px;">
-                      <span style="width:8px; height:8px; border-radius:50%; background:#f59e0b;"></span>
-                      <span style="font-size:13.5px; font-weight:700; color:var(--text-primary);">Awaiting Evaluation</span>
+                      <span class="workbench-task-title">${escapeHtml(task1Title)}</span>
+                      ${task1Badge}
                     </div>
-                    <p style="font-size:12.5px; color:var(--text-secondary); margin:0; line-height:1.45;">Your written examination was submitted on ${formatHomeDate(exam.submitted_at)} and is queued for instructor review.</p>
+                    <span class="workbench-task-subtitle">${escapeHtml(task1Subtitle)}</span>
                   </div>
-                  <button type="button" class="home-exam-btn" id="homeViewExamBtn">
-                    View Exam Submission
+                </div>
+                <div class="workbench-task-action">
+                  <button type="button" class="workbench-btn-primary" id="homeNextStepBtn">
+                    ${escapeHtml(task1BtnLabel)}
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
                   </button>
-                `;
-        } else {
-          return `
-                  <div style="padding:14px 16px; background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:10px; display:flex; flex-direction:column; gap:6px;">
-                    <span style="font-size:13px; font-weight:700; color:var(--text-primary);">End-of-Programme Evaluation</span>
-                    <p style="font-size:12.5px; color:var(--text-secondary); margin:0; line-height:1.45;">The comprehensive written evaluation unlocks once all programme modules have been completed.</p>
+                </div>
+              </div>
+
+              <!-- Task 2: Written Examination -->
+              <div class="workbench-task-row">
+                <div class="workbench-task-left">
+                  <div class="workbench-task-icon amber" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
                   </div>
-                  <button type="button" class="home-exam-btn" id="homeViewExamBtn" style="background:var(--bg-card); color:var(--text-primary); border:1px solid var(--border-subtle);">
-                    Go to Written Exam
+                  <div class="workbench-task-info">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                      <span class="workbench-task-title">${escapeHtml(task2Title)}</span>
+                      ${task2Badge}
+                    </div>
+                    <span class="workbench-task-subtitle">${escapeHtml(task2Subtitle)}</span>
+                  </div>
+                </div>
+                <div class="workbench-task-action">
+                  <button type="button" class="workbench-btn-secondary" id="${task2BtnId}">
+                    ${escapeHtml(task2BtnLabel)}
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
                   </button>
-                `;
-        }
-      })()}
-          </div>
-        </div>
+                </div>
+              </div>
 
-        <!-- Right Column: Recent Announcements & Instructors -->
-        <div style="display:flex; flex-direction:column; gap:20px;">
-          <!-- Recent Announcements Card -->
-          <div class="home-card">
-            <div class="home-card-header">
-              <h3 class="home-card-title">Recent Announcements</h3>
-              <button type="button" class="btn-change-rating" id="homeViewAllAnnouncementsBtn" style="font-size:11.5px; padding:3px 10px; border-radius:6px;">View all</button>
-            </div>
-            <div class="home-announcements-list">
-              ${recentAnnouncements.length === 0 ? `
-                <div class="home-empty-state">
-                  <div class="home-empty-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+              <!-- Task 3: Compliance & Documents -->
+              <div class="workbench-task-row">
+                <div class="workbench-task-left">
+                  <div class="workbench-task-icon blue" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
                   </div>
-                  <p class="home-empty-text">No announcements published yet</p>
-                  <span class="home-empty-subtext">You're all caught up with current updates.</span>
-                </div>
-              ` : recentAnnouncements.map(a => `
-                <div class="home-announcement-item" data-announcement-id="${a.id}" role="button" tabindex="0" aria-label="Announcement: ${escapeHtml(a.title)}">
-                  <div class="home-announcement-top">
-                    <span class="home-announcement-title">${escapeHtml(a.title)}</span>
-                    ${!a.is_read ? '<span style="width:7px; height:7px; border-radius:50%; background:var(--accent-primary); flex-shrink:0;" title="Unread"></span>' : ''}
-                  </div>
-                  <div class="home-announcement-meta">
-                    <span style="text-transform:capitalize;">${escapeHtml(a.category || 'General')}</span>
-                    <span>&bull;</span>
-                    <span>${formatHomeDate(a.publish_at)}</span>
+                  <div class="workbench-task-info">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                      <span class="workbench-task-title">${escapeHtml(task3Title)}</span>
+                      ${task3Badge}
+                    </div>
+                    <span class="workbench-task-subtitle">${escapeHtml(task3Subtitle)}</span>
                   </div>
                 </div>
-              `).join('')}
+                <div class="workbench-task-action">
+                  <button type="button" class="workbench-btn-secondary" id="homeAttDocuments">
+                    ${escapeHtml(task3BtnLabel)}
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Task 4: Inquiries & Bulletins -->
+              <div class="workbench-task-row">
+                <div class="workbench-task-left">
+                  <div class="workbench-task-icon purple" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 17 4 12 9 7"></polyline><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg>
+                  </div>
+                  <div class="workbench-task-info">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                      <span class="workbench-task-title">${escapeHtml(task4Title)}</span>
+                      ${task4Badge}
+                    </div>
+                    <span class="workbench-task-subtitle">${escapeHtml(task4Subtitle)}</span>
+                  </div>
+                </div>
+                <div class="workbench-task-action">
+                  <button type="button" class="workbench-btn-secondary" id="${task4BtnId}">
+                    ${escapeHtml(task4BtnLabel)}
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
-          <!-- Instructors Card -->
-          <div class="home-card">
-            <div class="home-card-header">
-              <h3 class="home-card-title">Programme Instructors</h3>
+          <!-- Right Column: Curriculum Matrix & Faculty Desk -->
+          <div style="display:flex; flex-direction:column; gap:16px;">
+            <!-- Panel 1: Curriculum Matrix -->
+            <div class="workbench-panel">
+              <div class="workbench-panel-header">
+                <div class="workbench-panel-title-wrap">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent-primary);" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                  <h3 class="workbench-panel-title">Curriculum Matrix</h3>
+                </div>
+                <span class="home-pill-badge" style="font-size:11px; padding:2px 8px;">${completedMods} / ${totalMods} Done</span>
+              </div>
+
+              <div class="workbench-module-list">
+                ${modules.length === 0 ? `
+                  <div style="padding:16px; text-align:center; font-size:12.5px; color:var(--text-muted);">No curriculum modules available.</div>
+                ` : modules.map((m, idx) => {
+                  const isCompleted = m.status === 'completed';
+                  const isInProgress = m.status === 'in_progress';
+                  const statusClass = isCompleted ? 'completed' : (isInProgress ? 'in_progress' : 'locked');
+                  const statusLabel = isCompleted ? 'Done' : (isInProgress ? 'Active' : 'Locked');
+                  const isCurrent = isInProgress || (!isCompleted && idx === 0);
+
+                  return `
+                    <div class="workbench-module-row home-module-row ${statusClass} ${isCurrent ? 'is-current' : ''}" data-module-num="${escapeHtml(m.number)}" role="button" tabindex="0" aria-label="Module ${escapeHtml(m.number)}: ${escapeHtml(m.title)}, ${statusLabel}">
+                      <div class="workbench-module-left">
+                        <span class="workbench-mod-num">${escapeHtml(String(m.number).padStart(2, '0'))}</span>
+                        <span class="workbench-mod-title">${escapeHtml(m.title)}</span>
+                      </div>
+                      <span class="workbench-badge ${statusClass}">${statusLabel}</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
             </div>
-            <div class="home-instructors-grid">
-              ${instructors.length === 0 ? `
-                <div class="home-empty-state">
-                  <div class="home-empty-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
-                  </div>
-                  <p class="home-empty-text">No instructors assigned</p>
-                  <span class="home-empty-subtext">Faculty contacts will appear here once assigned.</span>
+
+            <!-- Panel 2: Faculty & Announcements Desk -->
+            <div class="workbench-panel">
+              <div class="workbench-panel-header">
+                <div class="workbench-panel-title-wrap">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent-primary);" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                  <h3 class="workbench-panel-title">Bulletins &amp; Faculty</h3>
                 </div>
-              ` : instructors.map(inst => `
-                <div class="home-instructor-card">
-                  <div class="home-instructor-info">
-                    <div class="home-instructor-avatar">${escapeHtml((inst.name || 'I').substring(0, 2).toUpperCase())}</div>
-                    <span class="home-instructor-name">${escapeHtml(inst.name)}</span>
+                <button type="button" class="btn-change-rating" id="homeViewAllAnnouncementsBtn" style="font-size:11px; padding:2px 8px; border-radius:4px;">All Notices</button>
+              </div>
+
+              <!-- Latest announcements -->
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                ${recentAnnouncements.length === 0 ? `
+                  <div style="font-size:12px; color:var(--text-muted); padding:6px 0;">No active announcements.</div>
+                ` : recentAnnouncements.slice(0, 2).map(a => `
+                  <div class="home-announcement-item" data-announcement-id="${a.id}" role="button" tabindex="0" style="padding:6px 10px; background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:6px; font-size:12px; cursor:pointer;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                      <span style="font-weight:600; color:var(--text-primary);">${escapeHtml(a.title)}</span>
+                      <span style="font-size:10.5px; color:var(--text-muted); flex-shrink:0;">${formatHomeDate(a.publish_at)}</span>
+                    </div>
                   </div>
-                  <button type="button" class="home-instructor-msg-btn" data-instructor-id="${inst.id}">Message</button>
+                `).join('')}
+              </div>
+
+              <!-- Instructors List -->
+              ${instructors.length > 0 ? `
+                <div style="border-top:1px solid var(--border-subtle); padding-top:10px; margin-top:4px; display:flex; flex-direction:column; gap:6px;">
+                  <span style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-muted);">Assigned Faculty</span>
+                  <div style="display:flex; flex-direction:column; gap:6px;">
+                    ${instructors.map(inst => `
+                      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 10px; background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:6px;">
+                        <span style="font-size:12.5px; font-weight:600; color:var(--text-primary);">${escapeHtml(inst.name)}</span>
+                        <button type="button" class="home-instructor-msg-btn workbench-btn-secondary" data-instructor-id="${inst.id}" style="height:28px; font-size:11.5px; padding:0 8px;">Message</button>
+                      </div>
+                    `).join('')}
+                  </div>
                 </div>
-              `).join('')}
+              ` : ''}
             </div>
           </div>
         </div>
@@ -7158,9 +7198,11 @@
         const sortedOptions = (q.options || []).slice().sort((a, b) =>
           (a.sort_order ?? 0) - (b.sort_order ?? 0) || (a.option_label || '').localeCompare(b.option_label || '')
         );
-        sortedOptions.forEach(opt => {
+        sortedOptions.forEach((opt, optIdx) => {
           const isChecked = (selectedOptId && selectedOptId === opt.id) ? 'checked' : '';
-          const optLabel = opt.option_label || opt.option_letter || '';
+          const fallbackLetter = String.fromCharCode(65 + (optIdx % 26));
+          const rawLabel = opt.option_label || opt.option_letter || opt.label || opt.letter || '';
+          const optLabel = (rawLabel && String(rawLabel).toLowerCase() !== 'undefined') ? rawLabel : fallbackLetter;
           optionsHtml += `
             <label class="exam-option-card ${isChecked ? 'selected' : ''}" for="opt_${opt.id}">
               <input type="radio" id="opt_${opt.id}" name="mcq_${q.id}" value="${opt.id}" ${isChecked} style="position: absolute; opacity: 0; pointer-events: none;">
@@ -7407,12 +7449,15 @@
             : `<span style="font-size: 12px; color: var(--accent-light); font-weight: 700;">${awardedMarksText}</span>`;
 
           let optionsHtml = '';
-          (q.options || []).forEach(opt => {
+          (q.options || []).forEach((opt, optIdx) => {
             const isSelected = (opt.id === selOptId);
             const cardClass = isSelected ? 'exam-option-card selected' : 'exam-option-card';
+            const fallbackLetter = String.fromCharCode(65 + (optIdx % 26));
+            const rawLabel = opt.option_label || opt.option_letter || opt.label || opt.letter || '';
+            const optLabel = (rawLabel && String(rawLabel).toLowerCase() !== 'undefined') ? rawLabel : fallbackLetter;
             optionsHtml += `
               <div class="${cardClass}" style="pointer-events: none; opacity: ${isSelected ? '1' : '0.65'};">
-                <div class="exam-option-letter">${escapeHtml(opt.option_label)}</div>
+                <div class="exam-option-letter">${escapeHtml(optLabel)}</div>
                 <div style="flex: 1; font-size: 13px;">${escapeHtml(opt.option_text)}</div>
                 ${isSelected ? '<span style="font-size: 11px; font-weight: 700; color: var(--accent-light); text-transform: uppercase;">Your Selection</span>' : ''}
               </div>
@@ -8593,6 +8638,11 @@
 
     saveLocalSupportThreads(allThreads);
 
+    // Call Supabase DB mark read
+    if (window.DataLayer && typeof window.DataLayer.markSupportMessageRead === 'function') {
+      window.DataLayer.markSupportMessageRead(threadId).catch(() => {});
+    }
+
     // On mobile screens (<1024px), toggle conversation panel full-screen
     if (el.supportLayoutContainer) {
       el.supportLayoutContainer.classList.add('mobile-thread-open');
@@ -8702,7 +8752,7 @@
         const isUserMsg = msg.sender_role === 'learner';
         const roleLabel = msg.sender_role === 'instructor' ? 'Instructor' : 'Learner';
         const timeFormatted = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        const readStatusHtml = isUserMsg ? (msg.read_at ? '<span class="read-receipt seen" title="Seen by instructor">✓✓ Seen</span>' : '<span class="read-receipt" title="Sent">✓ Sent</span>') : '';
+        const readStatusHtml = isUserMsg ? (msg.read_at ? '<span class="read-receipt seen" title="Seen by instructor"><span class="receipt-ticks blue">✓✓</span> Seen</span>' : '<span class="read-receipt" title="Sent"><span class="receipt-ticks grey">✓</span> Sent</span>') : '';
 
         // Attachment chips
         let attachmentsHtml = '';
@@ -9351,6 +9401,17 @@
     }
     saveLocalSupportThreads(allThreads);
 
+    if (window.supabaseClient) {
+      const updatePayload = { status: newStatus, updated_at: thread.updated_at };
+      if (newStatus === 'resolved') updatePayload.resolved_at = thread.resolved_at;
+      window.supabaseClient
+        .from('message_threads')
+        .update(updatePayload)
+        .eq('id', supportActiveThreadId)
+        .then(() => {})
+        .catch(err => console.warn('[Support] Status update DB error:', err));
+    }
+
     renderSupportThreadsList();
     renderActiveSupportConversation(thread);
     showToast(`Status updated to ${newStatus.toUpperCase()}`);
@@ -9369,6 +9430,15 @@
       thread.instructor_name = foundInst.name;
       thread.updated_at = new Date().toISOString();
       saveLocalSupportThreads(allThreads);
+
+      if (window.supabaseClient) {
+        window.supabaseClient
+          .from('message_threads')
+          .update({ instructor_id: foundInst.id, updated_at: thread.updated_at })
+          .eq('id', supportActiveThreadId)
+          .then(() => {})
+          .catch(err => console.warn('[Support] Assign update DB error:', err));
+      }
 
       renderSupportThreadsList();
       renderActiveSupportConversation(thread);
@@ -10777,46 +10847,36 @@
             message: text,
             isAnonymous: isAnonymous
           });
+          alert('Thank you! Your feedback has been submitted successfully.');
+          if (el.feedbackForm) el.feedbackForm.reset();
+          await renderLearnerFeedbackHistory(dbProgId);
         }
-
-        showToast('✓ Feedback submitted securely to your mentors!');
-        if (el.feedbackText) el.feedbackText.value = '';
-        if (el.feedbackCharCount) el.feedbackCharCount.textContent = '0 / 1000';
-        if (el.feedbackIsAnonymousCheckbox) el.feedbackIsAnonymousCheckbox.checked = false;
-
-        await renderLearnerFeedbackHistory(dbProgId);
       } catch (err) {
-        console.error('submitFeedback error:', err);
-        alert(err.message || 'Error submitting feedback. You may have reached the daily limit of 5 entries.');
+        console.error('Feedback submit error:', err);
+        alert('Failed to submit feedback: ' + (err.message || 'Unknown error'));
       } finally {
         if (el.submitFeedbackBtn) {
           el.submitFeedbackBtn.disabled = false;
-          el.submitFeedbackBtn.textContent = 'Submit Feedback';
+          el.submitFeedbackBtn.textContent = 'Send Feedback';
         }
       }
     });
   }
 
-
-
-  // Instructor / Admin Feedback Inbox
   async function renderInstructorFeedbackInbox() {
     if (!el.instructorFeedbackList) return;
-    const userRole = state.profile?.role || 'intern';
-    const isAdmin = (userRole === 'admin');
-    const currentDbProgId = getProgrammeDbId(currentProgrammeId);
-    const filterProgId = isAdmin ? (instructorFeedbackProgSelected || null) : currentDbProgId;
+    const filterProgId = instructorFeedbackProgSelected || null;
 
-    // Admin programme filter dropdown
     if (el.instructorFeedbackProgFilter) {
-      if (isAdmin) {
-        el.instructorFeedbackProgFilter.style.display = 'inline-block';
-        el.instructorFeedbackProgFilter.innerHTML = '<option value="">All Programmes</option>';
-        PROGRAMMES_LIST.forEach(p => {
+      const myProgs = typeof PROGRAMMES !== 'undefined' ? PROGRAMMES : [];
+      if (myProgs && myProgs.length > 1) {
+        el.instructorFeedbackProgFilter.style.display = 'block';
+        el.instructorFeedbackProgFilter.innerHTML = '<option value="">All Assigned Programmes</option>';
+        myProgs.forEach(p => {
           const opt = document.createElement('option');
-          opt.value = p.dbId;
+          opt.value = p.dbId || p.id;
           opt.textContent = p.title;
-          if (instructorFeedbackProgSelected === p.dbId) opt.selected = true;
+          if (instructorFeedbackProgSelected === (p.dbId || p.id)) opt.selected = true;
           el.instructorFeedbackProgFilter.appendChild(opt);
         });
       } else {
@@ -11497,256 +11557,8 @@
   }
 
   // =========================================================================
-  // GLOBAL REALTIME PRESENCE & LAST SEEN TRACKER
-  // Tracks active users across the website in real time using Supabase Realtime
-  // Presence channels, with automatic database heartbeats and offline sync.
+  // GLOBAL REALTIME PRESENCE & LAST SEEN TRACKER (Declared below in Section 14)
   // =========================================================================
-  const GlobalPresence = {
-    channel: null,
-    onlineUserIds: new Set(),
-    heartbeatInterval: null,
-    initialized: false,
-
-    getPortalUser() {
-      let id = null;
-      let name = (state && state.profile && state.profile.name) ? state.profile.name : 'Learner';
-      let email = (state && state.profile && state.profile.email) ? state.profile.email.trim().toLowerCase() : '';
-      let role = (state && state.profile && state.profile.role) ? state.profile.role : 'learner';
-
-      if (state && state.profile && state.profile.id && state.profile.id !== 'u-anon') {
-        id = state.profile.id;
-      }
-      try {
-        const sessionRaw = localStorage.getItem('ikaai_portal_session');
-        if (sessionRaw) {
-          const u = JSON.parse(sessionRaw);
-          if (!id && u.id && u.id !== 'u-anon') id = u.id;
-          if (u.name) name = u.name;
-          if (u.email) email = u.email.trim().toLowerCase();
-          if (u.role) role = u.role;
-        }
-        if (!id) {
-          for (let i = 0; i < localStorage.length; i++) {
-            const key = localStorage.key(i);
-            if (key && key.startsWith('sb-') && key.endsWith('-auth-token')) {
-              try {
-                const val = JSON.parse(localStorage.getItem(key));
-                if (val?.user?.id) {
-                  id = val.user.id;
-                  if (!email && val.user.email) email = val.user.email.trim().toLowerCase();
-                  if (val.user.user_metadata?.full_name) name = val.user.user_metadata.full_name;
-                  break;
-                }
-              } catch (e) { }
-            }
-          }
-        }
-      } catch (e) { }
-      return { id: id || 'u-anon', name, email, role };
-    },
-
-    isUserOnline(userOrProfile) {
-      if (!userOrProfile) return false;
-      const currentUser = this.getPortalUser();
-      const uid = userOrProfile.id || userOrProfile.userId;
-      if (!uid || uid === 'u-anon') return false;
-
-      // Current logged in user is always active in their open tab
-      if (currentUser && currentUser.id && uid === currentUser.id && uid !== 'u-anon') return true;
-
-      // Realtime Presence WebSocket check (strictly user ID only)
-      return this.onlineUserIds.has(uid);
-    },
-
-    formatLastSeen(isoStr, isOnline) {
-      if (isOnline) return 'Active now';
-      if (!isoStr) return 'Offline';
-      const date = new Date(isoStr);
-      if (isNaN(date.getTime())) return 'Offline';
-      const now = new Date();
-      const diffMs = now - date;
-      const diffMins = Math.floor(diffMs / 60000);
-      const diffHours = Math.floor(diffMins / 60);
-
-      const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-      if (diffMins < 1) return 'Last seen just now';
-      if (diffMins < 60) return `Last seen ${diffMins}m ago`;
-      if (diffHours < 24) return `Last seen ${diffHours}h ago`;
-
-      const isToday = date.toDateString() === now.toDateString();
-      if (isToday) return `Last seen today ${timeStr}`;
-
-      const yesterday = new Date(now);
-      yesterday.setDate(now.getDate() - 1);
-      const isYesterday = date.toDateString() === yesterday.toDateString();
-      if (isYesterday) return `Last seen yesterday ${timeStr}`;
-
-      return `Last seen ${date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} ${timeStr}`;
-    },
-
-    async touchLastSeen() {
-      const client = window.supabaseClient;
-      const user = this.getPortalUser();
-      if (!client || !user || !user.id || user.id === 'u-anon' || typeof client.rpc !== 'function') return;
-      try {
-        await client.rpc('touch_last_seen');
-      } catch (e) {
-        console.warn('[GlobalPresence] touch_last_seen note:', e);
-      }
-    },
-
-    async sendHeartbeat(status = 'online') {
-      return this.touchLastSeen();
-    },
-
-    syncUI() {
-      // 1. Update TeamChat if active
-      if (window.TeamChat && typeof window.TeamChat.syncPresenceState === 'function') {
-        window.TeamChat.syncPresenceState();
-      }
-      // 2. Update Admin Directory if visible
-      if (activeScreen === 'adminPortal' && typeof renderAdminPortalFilteredTable === 'function') {
-        renderAdminPortalFilteredTable();
-      }
-    },
-
-    init() {
-      const client = window.supabaseClient;
-      const user = this.getPortalUser();
-      if (!client || !user || !user.id || user.id === 'u-anon') return;
-      if (this.initialized && this.channel) return;
-
-      this.initialized = true;
-
-      // 1. Update server last_seen via RPC immediately on sign-in
-      this.touchLastSeen();
-
-      // 2. Realtime presence channel (user id only)
-      try {
-        this.channel = client.channel('ikaai-online-presence', {
-          config: {
-            presence: { key: user.id }
-          }
-        });
-
-        const parsePresences = () => {
-          if (!this.channel) return;
-          const presState = this.channel.presenceState();
-          const newSet = new Set();
-          if (user.id && user.id !== 'u-anon') newSet.add(user.id);
-
-          Object.keys(presState).forEach(k => {
-            if (k && k !== 'u-anon') newSet.add(k);
-            const items = presState[k];
-            if (Array.isArray(items)) {
-              items.forEach(it => {
-                const uid = it.userId || it.user_id;
-                if (uid && uid !== 'u-anon') newSet.add(uid);
-              });
-            }
-          });
-          this.onlineUserIds = newSet;
-          this.syncUI();
-        };
-
-        this.channel
-          .on('presence', { event: 'sync' }, () => {
-            parsePresences();
-          })
-          .on('presence', { event: 'join' }, ({ key, newPresences }) => {
-            if (key && key !== 'u-anon') this.onlineUserIds.add(key);
-            if (Array.isArray(newPresences)) {
-              newPresences.forEach(p => {
-                const uid = p.userId || p.user_id;
-                if (uid && uid !== 'u-anon') this.onlineUserIds.add(uid);
-              });
-            }
-            this.syncUI();
-          })
-          .on('presence', { event: 'leave' }, ({ key, leftPresences }) => {
-            if (key !== user.id) {
-              this.onlineUserIds.delete(key);
-              if (Array.isArray(leftPresences)) {
-                leftPresences.forEach(p => {
-                  const uid = p.userId || p.user_id;
-                  if (uid && uid !== user.id) this.onlineUserIds.delete(uid);
-                });
-              }
-            }
-            this.syncUI();
-          })
-          .subscribe(async (subStatus) => {
-            if (subStatus === 'SUBSCRIBED') {
-              try {
-                await this.channel.track({
-                  userId: user.id,
-                  user_id: user.id,
-                  name: user.name,
-                  online_at: new Date().toISOString()
-                });
-              } catch (e) { }
-            }
-          });
-
-        // 3. Periodic RPC touch every 2 minutes while browser tab is visible
-        if (!this.heartbeatInterval) {
-          this.heartbeatInterval = setInterval(() => {
-            if (document.visibilityState === 'visible') {
-              this.touchLastSeen();
-              if (this.channel) {
-                this.channel.track({
-                  userId: user.id,
-                  user_id: user.id,
-                  name: user.name,
-                  online_at: new Date().toISOString()
-                }).catch(() => { });
-              }
-            }
-          }, 120000); // 2 minutes
-        }
-
-        // 4. Touch last seen when document becomes visible again
-        if (!this.visibilityBound) {
-          this.visibilityBound = true;
-          document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible') {
-              this.touchLastSeen();
-            }
-          });
-        }
-
-        window.addEventListener('beforeunload', () => {
-          if (this.channel) {
-            try { this.channel.untrack(); } catch (e) { }
-          }
-        });
-      } catch (err) {
-        console.warn('[GlobalPresence] init error:', err);
-      }
-    },
-
-    async cleanup() {
-      if (this.heartbeatInterval) {
-        clearInterval(this.heartbeatInterval);
-        this.heartbeatInterval = null;
-      }
-      if (this.channel) {
-        const client = window.supabaseClient;
-        try {
-          await this.channel.untrack();
-          this.channel.unsubscribe();
-          if (client && typeof client.removeChannel === 'function') {
-            client.removeChannel(this.channel);
-          }
-        } catch (e) { }
-        this.channel = null;
-      }
-      this.initialized = false;
-      this.onlineUserIds.clear();
-    }
-  };
-
-  window.GlobalPresence = GlobalPresence;
 
   var adminPortalCachedUsers = [];
   var adminPortalEventsWired = false;
@@ -11784,6 +11596,17 @@
 
     // Count pending users across records
     const pendingRecords = activeRecords.filter(u => u.status === 'pending' || u.is_pending_approval);
+
+    // Update KPI Ribbon Metrics
+    const statTotalEl = document.getElementById('adminStatTotalUsers');
+    if (statTotalEl) statTotalEl.textContent = activeRecords.length;
+    const statActiveEl = document.getElementById('adminStatActiveUsers');
+    if (statActiveEl) statActiveEl.textContent = activeRecords.filter(u => u.status === 'active').length;
+    const statPendingEl = document.getElementById('adminStatPendingUsers');
+    if (statPendingEl) statPendingEl.textContent = pendingRecords.length;
+    const statInvitedEl = document.getElementById('adminStatInvitedUsers');
+    if (statInvitedEl) statInvitedEl.textContent = activeRecords.filter(u => u.status === 'invited').length;
+
     if (el.adminPendingAlert) {
       if (pendingRecords.length > 0) {
         el.adminPendingAlert.style.display = 'flex';
@@ -11930,9 +11753,9 @@
         lastSeenStr = u.is_registered ? 'Never' : 'Invited';
       }
 
-      // Only the primary organization root account is strictly protected from deletion/revocation
+      // Only the primary organization root accounts are strictly protected from deletion/revocation
       const userEmail = (u.email || '').trim().toLowerCase();
-      const isRootAdmin = userEmail === 'admin.ikaaiindia@gmail.com';
+      const isRootAdmin = userEmail === 'admin.ikaaiindia@gmail.com' || userEmail === 'akshayikaai@gmail.com';
 
       // Actions buttons
       let actionButtons = '';
@@ -12085,7 +11908,7 @@
     currentModalUser = user;
 
     const userEmail = (user.email || '').trim().toLowerCase();
-    const isRootAdmin = userEmail === 'admin.ikaaiindia@gmail.com';
+    const isRootAdmin = userEmail === 'admin.ikaaiindia@gmail.com' || userEmail === 'akshayikaai@gmail.com';
 
     const userIdEl = el.adminEditUserId || document.getElementById('adminEditUserId');
     if (userIdEl) userIdEl.value = user.profile_id || user.id || user.invite_id || '';
@@ -12531,7 +12354,7 @@
       el.adminDeleteModalUserBtn.addEventListener('click', async () => {
         if (!currentModalUser) return;
         const targetEmail = (currentModalUser.email || '').trim().toLowerCase();
-        const isRootAdmin = targetEmail === 'admin.ikaaiindia@gmail.com';
+        const isRootAdmin = targetEmail === 'admin.ikaaiindia@gmail.com' || targetEmail === 'akshayikaai@gmail.com';
 
         if (isRootAdmin) {
           alert('The primary administrator account is protected and cannot be deleted.');
@@ -13167,6 +12990,8 @@
   }
 
   function isCurrentUserAdmin() {
+    const email = (state?.user?.email || state?.profile?.email || '').toLowerCase().trim();
+    if (email === 'akshayikaai@gmail.com' || email === 'admin.ikaaiindia@gmail.com') return true;
     const role = (state && state.profile && state.profile.role ? state.profile.role : '').toLowerCase();
     if (role === 'admin') return true;
     try {
@@ -15926,20 +15751,26 @@
           }
 
           const profile = await window.DataLayer.getProfile(userData.id);
+          const userEmailClean = (userData.email || userEmail || '').trim().toLowerCase();
+          const isExplicitRootAdmin = (userEmailClean === 'akshayikaai@gmail.com' || userEmailClean === 'admin.ikaaiindia@gmail.com');
           if (profile) {
-            state.profile.role = profile.role === 'learner' ? 'Intern' : (profile.role || accessCheck.role || 'Intern');
+            state.profile.role = isExplicitRootAdmin ? 'admin' : (profile.role === 'learner' ? 'Intern' : (profile.role || accessCheck.role || 'Intern'));
             state.profile.name = profile.full_name || profile.display_name || state.profile.name;
             state.profile.branch = profile.branch || state.profile.branch;
-            state.profile.position = profile.position || accessCheck.position || state.profile.position;
+            state.profile.position = isExplicitRootAdmin ? 'Administrator' : (profile.position || accessCheck.position || state.profile.position);
             state.profile.phone = profile.phone || state.profile.phone;
             state.profile.avatar_url = profile.avatar_url || state.profile.avatar_url;
-            if (profile.programme_id) state.profile.programme_id = profile.programme_id;
-            if (profile.programme) state.profile.programmeName = profile.programme.name;
+            if (isExplicitRootAdmin) {
+              state.profile.programme_id = null;
+            } else {
+              if (profile.programme_id) state.profile.programme_id = profile.programme_id;
+              if (profile.programme) state.profile.programmeName = profile.programme.name;
+            }
             applyRolePermissions(profile);
-          } else if (accessCheck.role) {
-            state.profile.role = accessCheck.role === 'learner' ? 'Intern' : accessCheck.role;
-            if (accessCheck.position) state.profile.position = accessCheck.position;
-            applyRolePermissions({ role: accessCheck.role, position: accessCheck.position });
+          } else if (accessCheck.role || isExplicitRootAdmin) {
+            state.profile.role = isExplicitRootAdmin ? 'admin' : (accessCheck.role === 'learner' ? 'Intern' : accessCheck.role);
+            state.profile.position = isExplicitRootAdmin ? 'Administrator' : (accessCheck.position || state.profile.position);
+            applyRolePermissions({ role: state.profile.role, position: state.profile.position });
           }
 
           saveState();
@@ -16004,6 +15835,13 @@
         const k = localStorage.key(i);
         if (k && (k.startsWith('sb-') || k === 'supabase.auth.token')) {
           try { localStorage.removeItem(k); } catch (err) { }
+        }
+      }
+      // Clear chat drafts in sessionStorage
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const k = sessionStorage.key(i);
+        if (k && k.startsWith('ikaai_chat_draft_')) {
+          try { sessionStorage.removeItem(k); } catch (err) { }
         }
       }
     } catch (e) { }
@@ -16677,6 +16515,159 @@
     document.documentElement.setAttribute('data-theme', 'light');
   }
 
+  // ==========================================
+  // GLOBAL PRESENCE & REALTIME AUDIO CHIME
+  // ==========================================
+
+  function playChatChime() {
+    try {
+      const soundPref = localStorage.getItem('ikaai_chat_sound_enabled');
+      if (soundPref === 'false') return;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
+      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.12); // A5
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.25);
+    } catch (e) { }
+  }
+
+  const GlobalPresence = (() => {
+    let channel = null;
+    let touchInterval = null;
+    let lastTouchTime = 0;
+    const onlineUserIds = new Set();
+
+    function isUserOnline(userOrId) {
+      if (!userOrId) return false;
+      const id = typeof userOrId === 'string' ? userOrId : userOrId.id;
+      if (!id) return false;
+      if (onlineUserIds.has(id)) return true;
+      if (typeof userOrId === 'object' && userOrId.rawLastSeen) {
+        const diff = Date.now() - new Date(userOrId.rawLastSeen).getTime();
+        return diff < 3 * 60 * 1000;
+      }
+      return false;
+    }
+
+    function formatLastSeen(lastSeenIso, online) {
+      if (online) return 'Active now';
+      if (!lastSeenIso) return 'Offline';
+      const d = new Date(lastSeenIso);
+      if (isNaN(d.getTime())) return 'Offline';
+      const now = Date.now();
+      const diffMs = now - d.getTime();
+      const diffMins = Math.floor(diffMs / 60000);
+      if (diffMins < 1) return 'Active just now';
+      if (diffMins < 60) return `Active ${diffMins}m ago`;
+      const isToday = d.toDateString() === new Date().toDateString();
+      const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      if (isToday) return `Active today at ${timeStr}`;
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+      if (d.toDateString() === yesterday.toDateString()) return `Active yesterday at ${timeStr}`;
+      return `Active on ${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
+    }
+
+    async function touchLastSeen() {
+      const now = Date.now();
+      if (now - lastTouchTime < 60000) return; // Throttled to at most once per 60s
+      lastTouchTime = now;
+      if (!window.supabaseClient) return;
+      try {
+        await window.supabaseClient.rpc('touch_last_seen');
+      } catch (e) { }
+    }
+
+    async function cleanup() {
+      if (touchInterval) {
+        clearInterval(touchInterval);
+        touchInterval = null;
+      }
+      if (channel && window.supabaseClient) {
+        try {
+          await channel.untrack();
+          window.supabaseClient.removeChannel(channel);
+        } catch (e) { }
+        channel = null;
+      }
+      onlineUserIds.clear();
+    }
+
+    async function init() {
+      const client = window.supabaseClient;
+      if (!client || typeof client.channel !== 'function') return;
+
+      let currentUser = null;
+      try {
+        const { data } = await client.auth.getUser();
+        currentUser = data?.user;
+      } catch (e) { }
+
+      touchLastSeen();
+
+      if (!touchInterval) {
+        touchInterval = setInterval(() => {
+          if (document.visibilityState === 'visible') {
+            touchLastSeen();
+          }
+        }, 120000); // Every 2 minutes
+      }
+
+      if (!currentUser || !currentUser.id) return;
+      if (channel) return;
+
+      try {
+        channel = client.channel('ikaai-online-presence', {
+          config: { presence: { key: currentUser.id } }
+        });
+
+        channel
+          .on('presence', { event: 'sync' }, () => {
+            const presState = channel.presenceState();
+            onlineUserIds.clear();
+            Object.keys(presState).forEach(key => {
+              onlineUserIds.add(key);
+              const items = presState[key] || [];
+              items.forEach(it => {
+                if (it.user_id) onlineUserIds.add(it.user_id);
+              });
+            });
+            if (window.TeamChat && typeof window.TeamChat.syncPresenceState === 'function') {
+              window.TeamChat.syncPresenceState();
+            }
+          })
+          .subscribe(async (status) => {
+            if (status === 'SUBSCRIBED') {
+              // Online dot Presence with user id only, no names or emails
+              await channel.track({ user_id: currentUser.id });
+            }
+          });
+      } catch (e) {
+        console.warn('[Presence] init note:', e);
+      }
+    }
+
+    return {
+      init,
+      cleanup,
+      touchLastSeen,
+      isUserOnline,
+      formatLastSeen,
+      getOnlineUsers: () => onlineUserIds
+    };
+  })();
+
+  window.GlobalPresence = GlobalPresence;
+
   // ==========================================================================
   // 14. REAL-TIME TEAM CHAT CONTROLLER
   // Complete Team Chat System with All Members, Channels, DMs, Groups,
@@ -16693,6 +16684,12 @@
       pendingFiles: [],
       inConvSearch: { query: '', matches: [], curIndex: -1 },
       drafts: {},
+      convMembers: {},       // convId -> array of member rows (with user_id, last_read_at)
+      isLoadingOlder: false,
+      scrolledUpUnread: 0,
+      hasMoreOlder: {},      // convId -> boolean
+      lastReadTouchTimes: {},
+      offlineQueue: [],      // queued messages while offline
       settings: {
         dnd: false,
         mute: {},        // convId -> expiry timestamp or 'always'
@@ -17305,8 +17302,118 @@
       }
     }
 
+    function formatDbMessage(m) {
+      return {
+        id: m.id,
+        conversationId: m.conversation_id,
+        senderId: m.sender_id,
+        senderName: m.sender_name,
+        senderRole: m.sender_role,
+        senderAvatar: m.sender_avatar,
+        content: m.content,
+        parentMessageId: m.parent_message_id,
+        sharedItem: m.shared_item,
+        isPinned: m.is_pinned,
+        isEdited: m.is_edited,
+        isDeleted: m.is_deleted,
+        createdAt: m.created_at,
+        receipt: 'Sent',
+        reactions: (m.reactions || []).reduce((acc, r) => {
+          const existing = acc.find(x => x.emoji === r.emoji);
+          if (existing) {
+            existing.count++;
+            existing.users.push(r.user_name);
+          } else {
+            acc.push({ emoji: r.emoji, count: 1, users: [r.user_name] });
+          }
+          return acc;
+        }, []),
+        attachments: (m.attachments || []).map(a => ({
+          id: a.id,
+          name: a.file_name,
+          file_name: a.file_name,
+          size: a.file_size,
+          file_size: a.file_size,
+          type: a.mime_type,
+          mime_type: a.mime_type,
+          storage_path: a.storage_path,
+          public_url: a.public_url,
+          url: a.public_url || ''
+        }))
+      };
+    }
+
+    function renderMessageReceipt(msg, conv, isOwn, currentUser) {
+      if (!isOwn || msg.isDeleted) return '';
+
+      if (msg.receipt === 'Failed') {
+        return `<div class="chat-receipt-status chat-receipt-failed" role="button" data-retry-msg-id="${escapeHtml(msg.id)}" title="${escapeHtml(msg.errorMessage || 'Database error')}" style="cursor: pointer; color: #ef4444; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; background: rgba(239, 68, 68, 0.08); padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(239, 68, 68, 0.25); margin-top: 4px;">
+          <span style="font-size: 13px;">⚠️</span>
+          <span>Failed, tap to retry</span>
+          <span style="font-size: 11px; opacity: 0.85; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">(${escapeHtml(msg.errorMessage || 'Unknown error')})</span>
+        </div>`;
+      }
+
+      if (msg.receipt === 'Queued' || !navigator.onLine) {
+        return `<div class="chat-receipt-status chat-receipt-queued" style="color: var(--chat-text-dim); display: inline-flex; align-items: center; gap: 4px;">
+          <span>⏳</span> Waiting for network...
+        </div>`;
+      }
+
+      if (msg.receipt === 'Sending') {
+        return `<div class="chat-receipt-status chat-receipt-sending" style="color: var(--chat-text-dim); display: inline-flex; align-items: center; gap: 4px;">
+          <span>⏳</span> Sending...
+        </div>`;
+      }
+
+      // Check member last_read_at for read receipts
+      const members = state.convMembers[conv.id] || [];
+      const msgTime = new Date(msg.createdAt).getTime();
+
+      if (conv.type === 'direct') {
+        const otherMember = members.find(m => m.user_id !== currentUser.id) ||
+          (conv.recipientId ? members.find(m => m.user_id === conv.recipientId) : null);
+        const otherReadAt = otherMember?.last_read_at ? new Date(otherMember.last_read_at).getTime() : 0;
+        const isRead = otherReadAt >= msgTime;
+        if (isRead) {
+          return `<div class="chat-receipt-status" title="Seen"><span class="receipt-ticks blue">✓✓</span> Seen</div>`;
+        } else {
+          return `<div class="chat-receipt-status" title="Sent"><span class="receipt-ticks grey">✓</span> Sent</div>`;
+        }
+      } else {
+        const seenCount = members.filter(m => m.user_id !== currentUser.id && m.last_read_at && new Date(m.last_read_at).getTime() >= msgTime).length;
+        if (seenCount > 0) {
+          return `<div class="chat-receipt-status" title="Seen by ${seenCount} member${seenCount > 1 ? 's' : ''}"><span class="receipt-seen-label">Seen by ${seenCount}</span></div>`;
+        } else {
+          return `<div class="chat-receipt-status" title="Sent"><span class="receipt-ticks grey">✓</span> Sent</div>`;
+        }
+      }
+    }
+
+    // Touch conversation read at most once every 5 seconds
+    function touchConversationRead(convId) {
+      if (!convId || !window.DataLayer) return;
+      const now = Date.now();
+      const last = state.lastReadTouchTimes[convId] || 0;
+      if (now - last < 5000) return;
+      state.lastReadTouchTimes[convId] = now;
+
+      window.DataLayer.markConversationRead(convId).then(() => {
+        const currentUser = getCurrentUser();
+        const conv = state.conversations.find(c => c.id === convId);
+        if (conv) conv.unread = 0;
+        updateTabTitleWithUnread();
+        updateNavChatBadge();
+
+        if (state.convMembers[convId]) {
+          const m = state.convMembers[convId].find(x => x.user_id === currentUser.id);
+          if (m) m.last_read_at = new Date().toISOString();
+        }
+      }).catch(() => {});
+    }
+
     // Render messages stream
-    function renderMessages() {
+    function renderMessages(autoScroll = true) {
       const listEl = document.getElementById('chatMessageList');
       if (!listEl) return;
 
@@ -17327,12 +17434,19 @@
         return;
       }
 
-      let lastSenderId = null;
+      let lastSenderName = null;
+      let lastMsgTime = 0;
       let lastDateStr = null;
+      let unreadDividerShown = false;
+
+      // Find my last read timestamp for this conversation
+      const myMemberRecord = (state.convMembers[conv.id] || []).find(m => m.user_id === currentUser.id);
+      const myLastReadTime = myMemberRecord?.last_read_at ? new Date(myMemberRecord.last_read_at).getTime() : 0;
 
       msgs.forEach((msg, idx) => {
         // Day divider check
         const msgDate = new Date(msg.createdAt);
+        const msgTime = msgDate.getTime();
         const now = new Date();
         let dateDividerStr = msgDate.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
         if (msgDate.toDateString() === now.toDateString()) {
@@ -17351,19 +17465,33 @@
           divider.innerHTML = `<span class="chat-day-pill">${dateDividerStr}</span>`;
           listEl.appendChild(divider);
           lastDateStr = dateDividerStr;
-          lastSenderId = null; // Reset consecutive group across days
+          lastSenderName = null; // Reset consecutive group across days
+          lastMsgTime = 0;
         }
 
-        const isOwn = msg.senderName.toLowerCase() === currentUser.name.toLowerCase() || (msg.senderId && msg.senderId === currentUser.id);
-        const isConsecutive = lastSenderId === msg.senderName && !msg.parentMessageId;
-        lastSenderId = msg.senderName;
+        const isOwn = (msg.senderName && currentUser.name && msg.senderName.toLowerCase() === currentUser.name.toLowerCase()) || (msg.senderId && msg.senderId === currentUser.id);
+
+        // "New messages" divider right before first unread message from another person
+        if (!unreadDividerShown && !isOwn && myLastReadTime > 0 && msgTime > myLastReadTime) {
+          const unreadDiv = document.createElement('div');
+          unreadDiv.className = 'chat-new-messages-divider';
+          unreadDiv.innerHTML = `<span>New messages</span>`;
+          listEl.appendChild(unreadDiv);
+          unreadDividerShown = true;
+        }
+
+        // 5-minute consecutive grouping check
+        const diffMs = msgTime - lastMsgTime;
+        const isConsecutive = lastSenderName === msg.senderName && !msg.parentMessageId && diffMs < 300000;
+        lastSenderName = msg.senderName;
+        lastMsgTime = msgTime;
 
         const row = document.createElement('div');
         row.className = `chat-msg-row ${isOwn ? 'is-own' : ''} ${isConsecutive ? 'consecutive' : ''}`;
         row.id = `chat-msg-${msg.id}`;
 
-        // Floating hover action bar
-        const canEdit = isOwn && !msg.isDeleted;
+        // 15-minute edit limit
+        const editAllowed = isOwn && !msg.isDeleted && (Date.now() - msgTime < 900000);
         const canDelete = (isOwn || currentUser.role === 'instructor' || currentUser.role === 'admin') && !msg.isDeleted;
 
         const actionsBarHtml = `
@@ -17375,7 +17503,7 @@
           <button type="button" class="chat-action-btn-mini" data-action="reply" title="Reply">↩️</button>
           <button type="button" class="chat-action-btn-mini" data-action="thread" title="Reply in thread">🧵</button>
           <button type="button" class="chat-action-btn-mini" data-action="pin" title="${msg.isPinned ? 'Unpin' : 'Pin'} message">📌</button>
-          ${canEdit ? '<button type="button" class="chat-action-btn-mini" data-action="edit" title="Edit">✏️</button>' : ''}
+          ${editAllowed ? '<button type="button" class="chat-action-btn-mini" data-action="edit" title="Edit (within 15m)">✏️</button>' : ''}
           ${canDelete ? '<button type="button" class="chat-action-btn-mini" data-action="delete" title="Delete">🗑️</button>' : ''}
         </div>
       `;
@@ -17494,6 +17622,8 @@
           ? `<span class="chat-bubble-deleted">This message was deleted</span>`
           : parseMarkdown(msg.content);
 
+        const receiptHtml = renderMessageReceipt(msg, conv, isOwn, currentUser);
+
         row.innerHTML = `
         ${actionsBarHtml}
         <div class="chat-msg-avatar-col">
@@ -17514,18 +17644,7 @@
             ${attachmentsHtml}
           </div>
           ${reactionsHtml}
-          ${isOwn && !msg.isDeleted ? (
-            msg.receipt === 'Failed'
-              ? `<div class="chat-receipt-status chat-receipt-failed" role="button" data-retry-msg-id="${escapeHtml(msg.id)}" title="${escapeHtml(msg.errorMessage || 'Database error')}" style="cursor: pointer; color: #ef4444; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; background: rgba(239, 68, 68, 0.08); padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(239, 68, 68, 0.25); margin-top: 4px;">
-                  <span style="font-size: 13px;">⚠️</span>
-                  <span>Failed, tap to retry</span>
-                  <span style="font-size: 11px; opacity: 0.85; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">(${escapeHtml(msg.errorMessage || 'Unknown error')})</span>
-                </div>`
-              : (msg.receipt === 'Sending'
-                ? `<div class="chat-receipt-status" style="color: var(--chat-text-dim); display: inline-flex; align-items: center; gap: 4px;"><span>⏳</span> Sending...</div>`
-                : `<div class="chat-receipt-status"><span>✓✓</span> ${escapeHtml(msg.receipt || 'Sent')}</div>`
-              )
-          ) : ''}
+          ${receiptHtml}
         </div>
       `;
 
@@ -17534,8 +17653,10 @@
         listEl.appendChild(row);
       });
 
-      // Scroll to bottom
-      scrollToBottom();
+      // Scroll to bottom if autoScroll is enabled
+      if (autoScroll) {
+        scrollToBottom();
+      }
     }
 
     // Attach event listeners to a message row
@@ -17579,55 +17700,63 @@
     }
 
     // Asynchronously load conversation messages from Supabase database
-    async function loadConversationMessages(convId) {
+    async function loadConversationMessages(convId, options = {}) {
       if (!convId || !window.DataLayer) return;
+      const { appendOlder = false } = options;
+
       try {
-        const dbMsgs = await window.DataLayer.getChatMessages(convId);
+        // Fetch conversation members for receipts
+        if (!state.convMembers[convId] || !appendOlder) {
+          window.DataLayer.getChatConversationMembers(convId).then(mems => {
+            state.convMembers[convId] = mems || [];
+            if (state.activeConvId === convId) renderMessages(false);
+          }).catch(() => {});
+        }
+
+        const currentMsgs = state.messages[convId] || [];
+        const oldestCreatedAt = appendOlder && currentMsgs.length > 0 ? currentMsgs[0].createdAt : null;
+
+        const dbMsgs = await window.DataLayer.getChatMessages(convId, {
+          limit: 30,
+          before: oldestCreatedAt
+        });
+
+        if (appendOlder) {
+          if (!dbMsgs || dbMsgs.length < 30) {
+            state.hasMoreOlder[convId] = false;
+          }
+        } else {
+          state.hasMoreOlder[convId] = dbMsgs && dbMsgs.length >= 30;
+        }
+
         if (dbMsgs && dbMsgs.length > 0) {
-          state.messages[convId] = dbMsgs.map(m => ({
-            id: m.id,
-            conversationId: m.conversation_id,
-            senderId: m.sender_id,
-            senderName: m.sender_name,
-            senderRole: m.sender_role,
-            senderAvatar: m.sender_avatar,
-            content: m.content,
-            parentMessageId: m.parent_message_id,
-            sharedItem: m.shared_item,
-            isPinned: m.is_pinned,
-            isEdited: m.is_edited,
-            isDeleted: m.is_deleted,
-            createdAt: m.created_at,
-            receipt: 'Seen',
-            reactions: (m.reactions || []).reduce((acc, r) => {
-              const existing = acc.find(x => x.emoji === r.emoji);
-              if (existing) {
-                existing.count++;
-                existing.users.push(r.user_name);
-              } else {
-                acc.push({ emoji: r.emoji, count: 1, users: [r.user_name] });
-              }
-              return acc;
-            }, []),
-            attachments: (m.attachments || []).map(a => ({
-              id: a.id,
-              name: a.file_name,
-              file_name: a.file_name,
-              size: a.file_size,
-              file_size: a.file_size,
-              type: a.mime_type,
-              mime_type: a.mime_type,
-              storage_path: a.storage_path,
-              public_url: a.public_url,
-              url: a.public_url || ''
-            }))
-          }));
+          const mapped = dbMsgs.map(formatDbMessage);
+
+          if (appendOlder) {
+            const existingIds = new Set(currentMsgs.map(m => m.id));
+            const newOlder = mapped.filter(m => !existingIds.has(m.id));
+            state.messages[convId] = [...newOlder, ...currentMsgs];
+          } else {
+            const pendingLocal = currentMsgs.filter(m => m.receipt === 'Sending' || m.receipt === 'Queued' || m.receipt === 'Failed');
+            const dbIds = new Set(mapped.map(m => m.id));
+            const pendingToKeep = pendingLocal.filter(m => !dbIds.has(m.id));
+            state.messages[convId] = [...mapped, ...pendingToKeep];
+          }
+
+          // Cap messages in memory at 200
+          if (state.messages[convId].length > 200) {
+            state.messages[convId] = state.messages[convId].slice(-200);
+          }
 
           if (state.activeConvId === convId) {
-            renderMessages();
+            renderMessages(!appendOlder);
             renderPinnedBanner();
             renderDetailsPanel();
           }
+        }
+
+        if (state.activeConvId === convId && document.visibilityState === 'visible') {
+          touchConversationRead(convId);
         }
       } catch (e) {
         console.warn('[TeamChat] Failed to load messages from DB:', e);
@@ -18105,10 +18234,14 @@
         state.messages[conv.id] = state.messages[conv.id].filter(m => !(m.receipt === 'Failed' && m.content === text));
       }
 
-      // Create optimistic message object with Sending state
-      const tempMsgId = 'msg-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6);
+      // Generate client UUID for optimistic sending & echo deduplication
+      const optimisticId = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+        ? crypto.randomUUID()
+        : ('msg-' + Date.now() + '-' + Math.random().toString(36).substring(2, 9));
+
+      const isOffline = !navigator.onLine;
       const newMsg = {
-        id: tempMsgId,
+        id: optimisticId,
         conversationId: conv.id,
         senderId: currentUser.id,
         senderName: currentUser.name,
@@ -18120,7 +18253,7 @@
         isEdited: false,
         isDeleted: false,
         createdAt: new Date().toISOString(),
-        receipt: 'Sending',
+        receipt: isOffline ? 'Queued' : 'Sending',
         reactions: [],
         attachments: finalAttachments
       };
@@ -18130,6 +18263,21 @@
       }
       state.messages[conv.id].push(newMsg);
       renderMessages();
+
+      // If offline, queue message and notify user
+      if (isOffline) {
+        state.offlineQueue.push({ ...newMsg });
+        textarea.value = '';
+        state.drafts[conv.id] = '';
+        try { sessionStorage.removeItem('ikaai_chat_draft_' + conv.id); } catch (e) { }
+        state.pendingFiles = [];
+        renderPendingFiles();
+        hideReplyBar();
+        updateCharCounter();
+        showChatToast('Waiting for network... Message queued.');
+        if (sendBtn) sendBtn.disabled = false;
+        return;
+      }
 
       // Persist to Supabase database without silent local fallback
       let dbSuccess = false;
@@ -18142,6 +18290,7 @@
         }
 
         saved = await window.DataLayer.sendChatMessage({
+          messageId: optimisticId,
           conversationId: conv.id,
           content: text,
           senderId: currentUser.id,
@@ -18178,6 +18327,7 @@
         // Reset composer only after verified DB save
         textarea.value = '';
         state.drafts[conv.id] = '';
+        try { sessionStorage.removeItem('ikaai_chat_draft_' + conv.id); } catch (e) { }
         state.pendingFiles = [];
         renderPendingFiles();
         hideReplyBar();
@@ -18196,6 +18346,7 @@
         newMsg.errorMessage = dbError?.message || 'Database persistence failed';
         textarea.value = text;
         state.drafts[conv.id] = text;
+        try { sessionStorage.setItem('ikaai_chat_draft_' + conv.id, text); } catch (e) { }
         updateCharCounter();
         renderMessages();
       }
@@ -18204,6 +18355,7 @@
 
     // Retry sending a message that previously failed persistence
     async function retrySendMessage(msgId) {
+      const conv = getActiveConv();
       const convMessages = state.messages[conv.id] || [];
       const msg = convMessages.find(m => m.id === msgId);
       if (!msg) return;
@@ -18216,7 +18368,9 @@
           throw new Error('DataLayer.sendChatMessage is unavailable.');
         }
 
+        const currentUser = getCurrentUser();
         const saved = await window.DataLayer.sendChatMessage({
+          messageId: (msg.id && !msg.id.startsWith('msg-')) ? msg.id : undefined,
           conversationId: conv.id,
           content: msg.content,
           senderId: msg.senderId || currentUser.id,
@@ -18244,6 +18398,7 @@
         if (textarea && textarea.value === msg.content) {
           textarea.value = '';
           state.drafts[conv.id] = '';
+          try { sessionStorage.removeItem('ikaai_chat_draft_' + conv.id); } catch (e) { }
           updateCharCounter();
         }
 
@@ -18468,10 +18623,15 @@
       updateCharCounter();
     }
 
-    // Typing indicator broadcast
+    // Typing indicator broadcast (throttled to 1 event per 2 seconds, auto-cleared after 3 seconds)
     let typingTimeout = null;
+    let lastTypingBroadcastTime = 0;
     function handleTyping() {
-      broadcastTyping(true);
+      const now = Date.now();
+      if (now - lastTypingBroadcastTime >= 2000) {
+        broadcastTyping(true);
+        lastTypingBroadcastTime = now;
+      }
       clearTimeout(typingTimeout);
       typingTimeout = setTimeout(() => {
         broadcastTyping(false);
@@ -18479,7 +18639,6 @@
     }
 
     function broadcastTyping(isTyping) {
-      // If Supabase channel is active, we broadcast typing presence
       if (state.supabaseChannel && typeof state.supabaseChannel.send === 'function') {
         try {
           state.supabaseChannel.send({
@@ -18491,9 +18650,7 @@
               isTyping
             }
           });
-        } catch (e) {
-          // silent fallback
-        }
+        } catch (e) { }
       }
     }
 
@@ -19003,32 +19160,52 @@
       }
     }
 
-    // Start or open direct 1:1 chat (reuses existing if available)
-    function startOrOpenDirectChat(userId) {
-      const existing = state.conversations.find(c => c.type === 'direct' && c.recipientId === userId);
+    // Start or open direct 1:1 chat (reuses existing if available or creates via RPC)
+    async function startOrOpenDirectChat(userId) {
+      if (!userId) return;
+      const currentUser = getCurrentUser();
+      const canonicalId = 'dm_' + [currentUser.id, userId].sort().join('_');
+
+      let existing = state.conversations.find(c => c.id === canonicalId || (c.type === 'direct' && c.recipientId === userId));
       if (existing) {
         selectConversation(existing.id);
         return;
       }
 
       const member = state.members.find(m => m.id === userId);
-      if (!member) return;
+      const displayName = member ? member.name : 'Direct Message';
+      const roleDesc = member ? `${member.role.toUpperCase()} • ${member.email}` : 'Direct conversation';
 
-      const newId = `dm-${userId}`;
-      state.conversations.push({
-        id: newId,
-        type: 'direct',
-        name: member.name,
-        recipientId: member.id,
-        description: `${member.role.toUpperCase()} • ${member.email}`,
-        unread: 0,
-        hasMention: false,
-        lastMessage: 'Conversation started'
-      });
-      state.messages[newId] = [];
+      let rpcConvId = canonicalId;
+      try {
+        if (window.DataLayer && typeof window.DataLayer.startDirectChat === 'function') {
+          const res = await window.DataLayer.startDirectChat(userId);
+          if (res && res.id) rpcConvId = res.id;
+        }
+      } catch (err) {
+        console.warn('[TeamChat] startDirectChat RPC note:', err);
+      }
+
+      existing = state.conversations.find(c => c.id === rpcConvId);
+      if (!existing) {
+        existing = {
+          id: rpcConvId,
+          type: 'direct',
+          name: displayName,
+          recipientId: userId,
+          description: roleDesc,
+          unread: 0,
+          hasMention: false,
+          lastMessage: 'Conversation started'
+        };
+        state.conversations.push(existing);
+      }
+      if (!state.messages[rpcConvId]) {
+        state.messages[rpcConvId] = [];
+      }
 
       renderSidebarLists();
-      selectConversation(newId);
+      selectConversation(rpcConvId);
     }
 
 
@@ -19867,10 +20044,90 @@
         });
       }
 
+      // Jump to latest button
+      const jumpBtn = document.getElementById('chatJumpLatestBtn');
+      if (jumpBtn) {
+        jumpBtn.addEventListener('click', () => {
+          state.scrolledUpUnread = 0;
+          jumpBtn.style.display = 'none';
+          scrollToBottom();
+        });
+      }
+
+      // Infinite scroll older messages & jump pill trigger on scroll
+      const msgContainer = document.getElementById('chatMessagesContainer');
+      if (msgContainer) {
+        msgContainer.addEventListener('scroll', async () => {
+          const scrollDiff = msgContainer.scrollHeight - msgContainer.scrollTop - msgContainer.clientHeight;
+          if (scrollDiff > 300) {
+            if (jumpBtn) {
+              jumpBtn.style.display = 'inline-flex';
+              const textSpan = jumpBtn.querySelector('span');
+              if (textSpan) {
+                textSpan.textContent = state.scrolledUpUnread > 0
+                  ? `↓ ${state.scrolledUpUnread} new message${state.scrolledUpUnread > 1 ? 's' : ''}`
+                  : 'Jump to latest';
+              }
+            }
+          } else {
+            if (jumpBtn) jumpBtn.style.display = 'none';
+            state.scrolledUpUnread = 0;
+          }
+
+          if (msgContainer.scrollTop < 60 && !state.isLoadingOlder && state.hasMoreOlder[state.activeConvId] !== false) {
+            state.isLoadingOlder = true;
+            const scrollLoader = document.getElementById('chatScrollLoader');
+            if (scrollLoader) scrollLoader.style.display = 'block';
+
+            const oldScrollHeight = msgContainer.scrollHeight;
+            try {
+              await loadConversationMessages(state.activeConvId, { appendOlder: true });
+              const newScrollHeight = msgContainer.scrollHeight;
+              msgContainer.scrollTop = newScrollHeight - oldScrollHeight;
+            } catch (err) {
+              console.warn('[TeamChat] Infinite scroll older message load error:', err);
+            } finally {
+              state.isLoadingOlder = false;
+              if (scrollLoader) scrollLoader.style.display = 'none';
+            }
+          }
+        });
+      }
+
+      // Online/offline listeners for offline message queue
+      window.addEventListener('online', () => {
+        showChatToast('Internet connection restored.');
+        const banner = document.getElementById('chatReconnectingBanner');
+        if (banner) banner.style.display = 'none';
+        drainOfflineQueue();
+      });
+
+      window.addEventListener('offline', () => {
+        showChatToast('Waiting for network... Messages will queue.');
+      });
+
       // Modals Init
       initNewChatModal();
       initShareModal();
       initEmojiPopover();
+    }
+
+    async function drainOfflineQueue() {
+      if (!state.offlineQueue || state.offlineQueue.length === 0) return;
+      const queue = [...state.offlineQueue];
+      state.offlineQueue = [];
+      for (const item of queue) {
+        await retrySendMessage(item.id);
+      }
+    }
+
+    function updateTabTitleWithUnread() {
+      const totalUnread = state.conversations.reduce((acc, c) => acc + (c.unread || 0), 0);
+      if (totalUnread > 0) {
+        document.title = `(${totalUnread}) Ikaai Library – Learning Portal`;
+      } else {
+        document.title = 'Ikaai India Library – Learning Portal';
+      }
     }
 
     function scheduleChatReconnect() {
@@ -19890,6 +20147,10 @@
       if (state.reconnectTimeout) {
         clearTimeout(state.reconnectTimeout);
         state.reconnectTimeout = null;
+      }
+      if (state.disconnectedPollInterval) {
+        clearInterval(state.disconnectedPollInterval);
+        state.disconnectedPollInterval = null;
       }
       if (client && typeof client.removeChannel === 'function') {
         if (state.messagesChannel) {
@@ -19959,8 +20220,17 @@
             console.log('[TeamChat] realtime message ' + row.id);
 
             const currentUser = getCurrentUser();
-            // Ignore own messages that were already optimistically rendered
-            if (row.sender_id && row.sender_id === currentUser.id) return;
+
+            // If it's my own message echo, deduplicate and ensure status is Sent
+            if (row.sender_id && row.sender_id === currentUser.id) {
+              const existingOwn = state.messages[row.conversation_id]?.find(m => m.id === row.id);
+              if (existingOwn) {
+                existingOwn.receipt = 'Sent';
+                existingOwn.createdAt = row.created_at || existingOwn.createdAt;
+                if (row.conversation_id === state.activeConvId) renderMessages(false);
+              }
+              return;
+            }
 
             console.log('[TeamChat] Live incoming message received in:', row.conversation_id, 'from:', row.sender_name);
 
@@ -20029,7 +20299,21 @@
             }
 
             if (row.conversation_id === state.activeConvId) {
-              renderMessages();
+              const container = document.getElementById('chatMessagesContainer');
+              const isNearBottom = container ? (container.scrollHeight - container.scrollTop - container.clientHeight < 200) : true;
+              if (isNearBottom) {
+                renderMessages(true);
+              } else {
+                state.scrolledUpUnread = (state.scrolledUpUnread || 0) + 1;
+                renderMessages(false);
+                const jumpBtn = document.getElementById('chatJumpLatestBtn');
+                if (jumpBtn) {
+                  jumpBtn.style.display = 'inline-flex';
+                  const textSpan = jumpBtn.querySelector('span');
+                  if (textSpan) textSpan.textContent = `↓ ${state.scrolledUpUnread} new message${state.scrolledUpUnread > 1 ? 's' : ''}`;
+                }
+              }
+              touchConversationRead(row.conversation_id);
               showChatToast(`New message from ${row.sender_name}`);
             } else {
               let targetConv = state.conversations.find(c => c.id === row.conversation_id);
@@ -20076,7 +20360,17 @@
               }
               renderSidebarLists();
               updateNavChatBadge();
+              updateTabTitleWithUnread();
+              playChatChime();
               showChatToast(`New message from ${row.sender_name}`);
+              if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                try {
+                  new Notification(`New message from ${row.sender_name}`, {
+                    body: row.content?.substring(0, 80) || 'Sent an attachment',
+                    icon: 'logo.png'
+                  });
+                } catch (e) { }
+              }
             }
           })
           .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_attachments' }, async (payload) => {
@@ -20139,6 +20433,34 @@
               await loadConversationMessages(state.activeConvId);
             }
           })
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'chat_conversation_members' }, (payload) => {
+            const memberRow = payload.new;
+            if (!memberRow || !memberRow.conversation_id) return;
+            const cid = memberRow.conversation_id;
+            if (!state.convMembers[cid]) state.convMembers[cid] = [];
+            const idx = state.convMembers[cid].findIndex(m => m.user_id === memberRow.user_id);
+            if (idx >= 0) {
+              state.convMembers[cid][idx] = { ...state.convMembers[cid][idx], ...memberRow };
+            } else {
+              state.convMembers[cid].push(memberRow);
+            }
+            if (cid === state.activeConvId) {
+              renderMessages(false);
+            }
+          })
+          .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_messages' }, (payload) => {
+            const oldRow = payload.old;
+            if (!oldRow || !oldRow.id) return;
+            for (const cid in state.messages) {
+              const msg = state.messages[cid]?.find(m => m.id === oldRow.id);
+              if (msg) {
+                msg.isDeleted = true;
+                msg.content = 'This message was deleted';
+                if (cid === state.activeConvId) renderMessages(false);
+                break;
+              }
+            }
+          })
           .subscribe((status) => {
             // Diagnostic log as required
             console.log('[TeamChat] subscribed: ' + status);
@@ -20151,11 +20473,25 @@
                 clearTimeout(state.reconnectTimeout);
                 state.reconnectTimeout = null;
               }
+              if (state.disconnectedPollInterval) {
+                clearInterval(state.disconnectedPollInterval);
+                state.disconnectedPollInterval = null;
+              }
               state.reconnectAttempts = 0;
+              if (state.activeConvId) {
+                loadConversationMessages(state.activeConvId);
+              }
             } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
               state.realtimeConnected = false;
               if (banner) banner.style.display = 'flex';
               scheduleChatReconnect();
+              if (!state.disconnectedPollInterval) {
+                state.disconnectedPollInterval = setInterval(() => {
+                  if (activeScreen === 'chat' && state.activeConvId && document.visibilityState === 'visible') {
+                    loadConversationMessages(state.activeConvId);
+                  }
+                }, 20000);
+              }
             }
           });
 

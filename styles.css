@@ -1,3 +1,4 @@
+/* Hallmark · polish · app scope · Ikaai Library Portal */
 /* ==========================================================================
    IKAAI ACADEMY – LEARNING PORTAL STYLES
    Brand Colors: Ikaai Emerald Green (#00511e), Vibrant Accent (#00a544), Mint (#5ee9b5)
@@ -73,6 +74,7 @@ textarea:focus-visible,
 html, body {
   width: 100%;
   min-height: 100%;
+  overflow-x: clip;
   background-color: var(--bg-app);
   color: var(--text-primary);
   font-family: var(--font-body);
@@ -5423,7 +5425,8 @@ button {
   flex: 1 1 340px !important;
 }
 
-.module-timer-card {
+.module-timer-card,
+.module-timer-pill {
   display: inline-flex !important;
   align-items: center !important;
   gap: 12px !important;
@@ -5436,7 +5439,8 @@ button {
   user-select: none !important;
 }
 
-[data-theme="light"] .module-timer-card {
+[data-theme="light"] .module-timer-card,
+[data-theme="light"] .module-timer-pill {
   background-color: #ffffff !important;
   border-color: #cbd5e1 !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05) !important;
@@ -5521,31 +5525,37 @@ button {
 }
 
 /* Paused State */
-.module-timer-card.paused {
+.module-timer-card.paused,
+.module-timer-pill.paused {
   border-color: #f59e0b !important;
   background-color: rgba(245, 158, 11, 0.08) !important;
 }
 
-.module-timer-card.paused .timer-ring-progress {
+.module-timer-card.paused .timer-ring-progress,
+.module-timer-pill.paused .timer-ring-progress {
   stroke: #f59e0b !important;
 }
 
-.module-timer-card.paused .timer-status-title {
+.module-timer-card.paused .timer-status-title,
+.module-timer-pill.paused .timer-status-title {
   color: #f59e0b !important;
 }
 
 /* Unlocked State */
-.module-timer-card.unlocked {
+.module-timer-card.unlocked,
+.module-timer-pill.unlocked {
   border-color: rgba(0, 165, 68, 0.35) !important;
   background-color: rgba(0, 165, 68, 0.08) !important;
 }
 
-.module-timer-card.unlocked .timer-ring-progress {
+.module-timer-card.unlocked .timer-ring-progress,
+.module-timer-pill.unlocked .timer-ring-progress {
   stroke: var(--accent-primary) !important;
   stroke-dashoffset: 0 !important;
 }
 
-.module-timer-card.unlocked .timer-status-title {
+.module-timer-card.unlocked .timer-status-title,
+.module-timer-pill.unlocked .timer-status-title {
   color: var(--accent-primary) !important;
   font-weight: 700 !important;
 }
@@ -9172,15 +9182,139 @@ button.timer-locked,
   color: var(--chat-accent);
 }
 
-/* Message Status Receipt */
+/* Message Status Receipt (Optimistic Grey Tick & WhatsApp Blue Double-Tick) */
 .chat-receipt-status {
-  font-size: 10px;
-  color: var(--chat-text-dim);
+  font-size: 11px;
+  color: var(--chat-text-dim, #94a3b8);
   align-self: flex-end;
   margin-top: 2px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+.chat-receipt-status .receipt-ticks {
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: -1.5px;
+  line-height: 1;
+}
+
+.chat-receipt-status .receipt-ticks.grey {
+  color: #94a3b8;
+}
+
+.chat-receipt-status .receipt-ticks.blue {
+  color: #3b82f6 !important;
+  font-weight: 700;
+}
+
+.chat-receipt-status .receipt-seen-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--accent-light, #00a544);
+}
+
+.chat-receipt-status.chat-receipt-queued,
+.chat-receipt-status.chat-receipt-sending {
+  color: var(--chat-text-dim, #94a3b8);
+  font-size: 11px;
+}
+
+.chat-receipt-status.chat-receipt-failed {
+  color: #ef4444;
+  font-weight: 500;
+  cursor: pointer;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  border-radius: 6px;
+  padding: 2px 7px;
+  margin-top: 4px;
+}
+
+.chat-receipt-status.chat-receipt-failed:hover {
+  background: rgba(239, 68, 68, 0.15);
+}
+
+/* Consecutive Message Grouping within 5 minutes */
+.chat-msg-row.consecutive {
+  margin-top: -6px !important;
+}
+
+.chat-msg-row.consecutive .chat-msg-avatar-col .chat-sender-avatar {
+  visibility: hidden;
+}
+
+.chat-msg-row.consecutive .chat-msg-header {
+  display: none;
+}
+
+/* New Messages Divider */
+.chat-new-messages-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  margin: 16px 0;
+  width: 100%;
+}
+
+.chat-new-messages-divider::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(0, 165, 68, 0.35);
+}
+
+.chat-new-messages-divider span {
+  position: relative;
+  z-index: 1;
+  background: var(--bg-surface, #ffffff);
+  color: var(--accent-light, #00a544);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 165, 68, 0.35);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+[data-theme="dark"] .chat-new-messages-divider span {
+  background: #141720;
+}
+
+/* Slim Reconnecting Banner */
+.chat-reconnecting-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 14px;
+  background: rgba(245, 158, 11, 0.12);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.28);
+  color: #f59e0b;
+  font-size: 12px;
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+  z-index: 25;
+}
+
+.chat-reconnecting-banner .spinner-sm {
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(245, 158, 11, 0.3);
+  border-top-color: #f59e0b;
+  border-radius: 50%;
+  animation: chatSpin 0.8s linear infinite;
+}
+
+@keyframes chatSpin {
+  to { transform: rotate(360deg); }
 }
 
 /* Floating Hover Action Bar */
@@ -12899,6 +13033,574 @@ body.is-admin #navHome {
   }
 }
 
+/* =========================================================================
+   IKAAI EXECUTIVE DASHBOARD: MODERN, ATTRACTIVE DESIGN SYSTEM
+   Brand Palette: Deep Emerald (#00511e), Vibrant Emerald (#00a544), Radiant Mint (#5ee9b5)
+   ========================================================================= */
+
+/* Tabular figures across metrics (Hallmark Gate F6) */
+.kpi-metric-val,
+.hero-progress-pct,
+.home-prog-stat-num,
+.home-progress-ring-num,
+.home-attention-count,
+.stat-num,
+.admin-users-count,
+.admin-kpi-val,
+.modern-kpi-val,
+.modern-progress-ring-val {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Master Dashboard Layout */
+.modern-dashboard-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
+/* 1. Hero Command Center Banner */
+.modern-hero-banner {
+  background: radial-gradient(circle at 88% 25%, rgba(94, 233, 181, 0.16) 0%, transparent 50%),
+              radial-gradient(circle at 12% 75%, rgba(0, 165, 68, 0.14) 0%, transparent 45%),
+              var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg, 16px);
+  padding: 24px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+}
+.modern-hero-banner::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #00511e 0%, #00a544 50%, #5ee9b5 100%);
+}
+.modern-hero-left {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 640px;
+}
+.modern-hero-profile-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.modern-hero-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(0, 165, 68, 0.25) 0%, rgba(94, 233, 181, 0.15) 100%);
+  border: 2px solid rgba(0, 165, 68, 0.4);
+  color: var(--accent-light, #5ee9b5);
+  font-family: 'Manrope', var(--font-heading, sans-serif);
+  font-size: 18px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(0, 165, 68, 0.2);
+  flex-shrink: 0;
+}
+.modern-hero-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.modern-hero-title {
+  font-family: 'Manrope', var(--font-heading, sans-serif);
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 0;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.modern-hero-subtitle {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.modern-status-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-light, #5ee9b5);
+  box-shadow: 0 0 8px var(--accent-light, #5ee9b5);
+  animation: pulseDot 2s infinite ease-in-out;
+}
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.85); }
+}
+
+/* Right Side: Radial HUD Progress */
+.modern-hero-right {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background: rgba(0, 0, 0, 0.15);
+  backdrop-filter: blur(8px);
+  padding: 14px 20px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  flex-shrink: 0;
+}
+[data-theme="light"] .modern-hero-right {
+  background: rgba(255, 255, 255, 0.7);
+  border-color: rgba(0, 165, 68, 0.15);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+}
+.modern-progress-ring-box {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  flex-shrink: 0;
+}
+.modern-progress-ring-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.modern-progress-ring-bg {
+  fill: none;
+  stroke: var(--border-subtle);
+  stroke-width: 7;
+}
+.modern-progress-ring-bar {
+  fill: none;
+  stroke: var(--accent-primary, #00a544);
+  stroke-width: 7;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.modern-progress-ring-inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.modern-progress-ring-val {
+  font-family: 'Manrope', var(--font-heading, sans-serif);
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1;
+}
+.modern-progress-ring-lbl {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+  margin-top: 2px;
+}
+.modern-hero-progress-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.modern-hero-prog-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.modern-hero-prog-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* 2. Four Interactive KPI Micro-Cards */
+.modern-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+@media (max-width: 1100px) {
+  .modern-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .modern-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.modern-kpi-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+}
+.modern-kpi-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--border-strong);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+.modern-kpi-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+.modern-kpi-card:hover .modern-kpi-icon-box {
+  transform: scale(1.08);
+}
+.modern-kpi-icon-box.emerald {
+  background: linear-gradient(135deg, rgba(0, 165, 68, 0.2) 0%, rgba(94, 233, 181, 0.1) 100%);
+  color: var(--accent-light, #5ee9b5);
+  border: 1px solid rgba(0, 165, 68, 0.3);
+}
+.modern-kpi-icon-box.blue {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.2) 0%, rgba(56, 189, 248, 0.1) 100%);
+  color: #38bdf8;
+  border: 1px solid rgba(14, 165, 233, 0.3);
+}
+.modern-kpi-icon-box.amber {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(251, 191, 36, 0.1) 100%);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+.modern-kpi-icon-box.purple {
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0%, rgba(167, 139, 250, 0.1) 100%);
+  color: #a78bfa;
+  border: 1px solid rgba(139, 92, 246, 0.3);
+}
+.modern-kpi-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.modern-kpi-val {
+  font-family: 'Manrope', var(--font-heading, sans-serif);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.modern-kpi-lbl {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* 3. Main 2-Column Split: Mission Flight Plan vs Matrix */
+.modern-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 992px) {
+  .modern-main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Mission Flight Plan Card */
+.modern-section-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg, 16px);
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+}
+.modern-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.modern-section-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.modern-section-title {
+  font-family: 'Manrope', var(--font-heading, sans-serif);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+/* Task Mission Cards */
+.modern-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.modern-task-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.modern-task-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--border-subtle);
+  transition: width 0.2s ease, background 0.2s ease;
+}
+.modern-task-card:hover {
+  background: var(--bg-card-hover, var(--bg-hover));
+  border-color: var(--border-strong);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+}
+.modern-task-card.task-primary::before {
+  background: linear-gradient(180deg, var(--accent-light, #5ee9b5) 0%, var(--accent-primary, #00a544) 100%);
+}
+.modern-task-card.task-amber::before {
+  background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+}
+.modern-task-card.task-blue::before {
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+}
+.modern-task-card.task-purple::before {
+  background: linear-gradient(180deg, #c084fc 0%, #7c3aed 100%);
+}
+.modern-task-card:hover::before {
+  width: 5px;
+}
+.modern-task-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+.modern-task-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.modern-task-category {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent-primary, #00a544);
+}
+.modern-task-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.35;
+  margin-bottom: 3px;
+}
+.modern-task-desc {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  margin: 0;
+}
+.modern-task-action {
+  flex-shrink: 0;
+}
+.modern-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: var(--radius-full, 9999px);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.modern-action-btn.primary {
+  background: linear-gradient(135deg, var(--accent-primary, #00a544) 0%, var(--accent-dark, #00511e) 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 165, 68, 0.3);
+}
+.modern-action-btn.primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(0, 165, 68, 0.45);
+}
+.modern-action-btn.secondary {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+}
+.modern-action-btn.secondary:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-card-hover, var(--bg-hover));
+  transform: translateY(-1px);
+}
+
+/* 4. Curriculum Stepper Matrix */
+.modern-curriculum-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 380px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.modern-module-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.modern-module-row:hover {
+  background: var(--bg-card-hover, var(--bg-hover));
+  border-color: var(--border-strong);
+  transform: translateX(3px);
+}
+.modern-module-row.is-current {
+  border-color: var(--accent-primary, #00a544);
+  background: linear-gradient(90deg, rgba(0, 165, 68, 0.1) 0%, var(--bg-card) 100%);
+  box-shadow: 0 0 0 1px rgba(0, 165, 68, 0.4);
+}
+.modern-module-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.modern-mod-icon-bubble {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--border-subtle);
+  color: var(--text-muted);
+}
+.modern-module-row.completed .modern-mod-icon-bubble {
+  background: rgba(0, 165, 68, 0.2);
+  color: var(--accent-light, #5ee9b5);
+}
+.modern-module-row.in_progress .modern-mod-icon-bubble {
+  background: var(--accent-primary, #00a544);
+  color: #ffffff;
+}
+.modern-mod-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.modern-mod-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+}
+.modern-mod-pill.completed {
+  background: rgba(0, 165, 68, 0.15);
+  color: var(--accent-primary, #00a544);
+}
+.modern-mod-pill.in_progress {
+  background: rgba(245, 158, 11, 0.15);
+  color: #f59e0b;
+}
+.modern-mod-pill.locked {
+  background: var(--border-subtle);
+  color: var(--text-muted);
+}
+
+/* Admin Workbench Styles */
+.admin-portal-workbench {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+}
+.admin-workbench-kpis {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.admin-kpi-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  font-size: 12.5px;
+  transition: all 0.2s ease;
+}
+.admin-kpi-chip:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+.admin-kpi-val {
+  font-family: 'Manrope', var(--font-heading, sans-serif);
+  font-weight: 800;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+}
+
 /* Home Hero Card */
 .home-hero-card {
   background: var(--bg-surface);
@@ -13271,6 +13973,7 @@ body.is-admin #navHome {
   font-weight: 800;
   line-height: 1;
   color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 .home-attention-badge {
   font-size: 10.5px;
@@ -14035,6 +14738,8 @@ body.is-admin #navHome {
   flex-shrink: 0;
   line-height: 1;
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
   transition: all 0.18s ease;
 }
 
