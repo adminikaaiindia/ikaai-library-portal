@@ -3718,9 +3718,9 @@
   }
 
 
-  el.navWrittenExam.addEventListener('click', () => switchScreen('exam'));
-  el.navMessageInstructor.addEventListener('click', () => switchScreen('messages'));
-  el.navChat.addEventListener('click', () => switchScreen('chat'));
+  if (el.navWrittenExam) el.navWrittenExam.addEventListener('click', () => switchScreen('exam'));
+  if (el.navMessageInstructor) el.navMessageInstructor.addEventListener('click', () => switchScreen('messages'));
+  if (el.navChat) el.navChat.addEventListener('click', () => switchScreen('chat'));
   el.navAnnouncements.addEventListener('click', () => switchScreen('announcements'));
   el.navFeedback.addEventListener('click', () => switchScreen('feedback'));
   el.navGrade.addEventListener('click', () => switchScreen('grade'));
@@ -4882,7 +4882,7 @@
     const ringRadius = 35;
     const ringCircumference = 2 * Math.PI * ringRadius;
     const ringOffset = ringCircumference * (1 - Math.max(0, Math.min(100, compPct)) / 100);
-    const totalActionItems = unackDocs + unreadAnnouncements + unansweredReplies + unreadChat;
+    const totalActionItems = unackDocs + unreadAnnouncements;
 
     // Prioritized Daily Action Items
     let task1Title = '';
@@ -4960,36 +4960,22 @@
       task3Badge = '<span class="modern-mod-pill completed">Compliant</span>';
     }
 
-    // Task 4: Communications & Inquiries
-    let task4Title = 'Faculty Desk & Announcements';
+    // Task 4: Announcements & Bulletins
+    let task4Title = 'Programme Announcements';
     let task4Subtitle = '';
-    let task4BtnLabel = 'Open Support';
+    let task4BtnLabel = 'View Notices';
     let task4Badge = '';
-    let task4BtnId = 'homeAttInstructorMsg';
-    if (unansweredReplies > 0) {
-      task4Title = `${unansweredReplies} Instructor Response${unansweredReplies === 1 ? '' : 's'} Received`;
-      task4Subtitle = 'New reply available in your instructor communication inbox';
-      task4BtnLabel = 'View Reply';
-      task4Badge = '<span class="modern-mod-pill in_progress">New Reply</span>';
-      task4BtnId = 'homeAttInstructorMsg';
-    } else if (unreadAnnouncements > 0) {
+    const task4BtnId = 'homeAttAnnouncements';
+    if (unreadAnnouncements > 0) {
       task4Title = `${unreadAnnouncements} Programme Announcement${unreadAnnouncements === 1 ? '' : 's'}`;
       task4Subtitle = 'Recent official bulletin published for your cohort';
       task4BtnLabel = 'Read Notice';
       task4Badge = '<span class="modern-mod-pill in_progress">New Bulletin</span>';
-      task4BtnId = 'homeAttAnnouncements';
-    } else if (unreadChat > 0) {
-      task4Title = `${unreadChat} Team Chat Message${unreadChat === 1 ? '' : 's'}`;
-      task4Subtitle = 'Activity in your cohort discussion channels';
-      task4BtnLabel = 'Open Chat';
-      task4Badge = '<span class="modern-mod-pill in_progress">Unread</span>';
-      task4BtnId = 'homeAttChat';
     } else {
-      task4Title = 'Direct Instructor Support Desk';
-      task4Subtitle = 'Send questions or request guidance directly from your instructor';
-      task4BtnLabel = 'Ask Question';
-      task4Badge = '<span class="modern-mod-pill completed">Available</span>';
-      task4BtnId = 'homeAttInstructorMsg';
+      task4Title = 'Official Announcements & Updates';
+      task4Subtitle = 'All caught up with the latest notices from Ikaai India';
+      task4BtnLabel = 'View Notices';
+      task4Badge = '<span class="modern-mod-pill completed">Up to Date</span>';
     }
 
     container.innerHTML = `
@@ -5239,7 +5225,7 @@
                     ${instructors.map(inst => `
                       <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:10px;">
                         <span style="font-size:13px; font-weight:600; color:var(--text-primary);">${escapeHtml(inst.name)}</span>
-                        <button type="button" class="home-instructor-msg-btn modern-action-btn secondary" data-instructor-id="${inst.id}" style="padding:5px 12px; font-size:11.5px;">Message</button>
+                        <span style="font-size:11px; font-weight:600; color:var(--text-muted);">Faculty</span>
                       </div>
                     `).join('')}
                   </div>
@@ -5259,7 +5245,7 @@
     const kpiExam = container.querySelector('#homeAttExamKpi');
     if (kpiExam) attachAccessibleAction(kpiExam, () => switchScreen(isExamGraded ? 'grade' : 'exam'));
     const kpiInbox = container.querySelector('#homeAttInboxKpi');
-    if (kpiInbox) attachAccessibleAction(kpiInbox, () => switchScreen(unackDocs > 0 ? 'companyResources' : (unreadAnnouncements > 0 ? 'announcements' : 'messages')));
+    if (kpiInbox) attachAccessibleAction(kpiInbox, () => switchScreen(unackDocs > 0 ? 'companyResources' : 'announcements'));
 
     // Wire clicks & keyboard support
     const nextStepBtn = container.querySelector('#homeNextStepBtn');
