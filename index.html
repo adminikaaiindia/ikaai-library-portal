@@ -19,7 +19,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261209_1025">
+  <link rel="stylesheet" href="styles.css?v=20261209_1130">
 
   <!-- Supabase JS Client v2 (Local bundle with CDN fallback) -->
   <script src="supabase.js"></script>
@@ -430,8 +430,8 @@
 
           <!-- Programme Selector Section -->
           <div class="sidebar-section programme-section">
-            <span class="section-label">PROGRAMME</span>
-            <div class="custom-select-wrapper">
+            <span class="section-label" id="sidebarProgrammeLabel">YOUR ROLE</span>
+            <div class="custom-select-wrapper" id="sidebarProgrammeSelectWrap" style="display: none;">
               <select id="programmeSelect" class="programme-dropdown" disabled>
                 <optgroup label="Human Resources &amp; Admin">
                   <option value="hr-intern" selected>HR Intern</option>
@@ -462,6 +462,11 @@
                   <polyline points="7 9 12 4 17 9"></polyline>
                 </svg>
               </div>
+            </div>
+
+            <div id="sidebarRoleCard" style="display: none; padding: 10px 12px; border-radius: 10px; background: var(--bg-surface, rgba(0, 165, 68, 0.06)); border: 1px solid var(--border-subtle); margin-bottom: 8px;">
+              <div id="sidebarRoleCardTitle" style="font-size: 13.5px; font-weight: 700; color: var(--text-primary); line-height: 1.3;">Assigned Role</div>
+              <div id="sidebarRoleCardSub" style="font-size: 11.5px; color: var(--text-secondary); margin-top: 2px;">Programme Track</div>
             </div>
 
             <div class="role-badge" id="sidebarRoleBadge">Human Resources</div>
@@ -4657,10 +4662,10 @@
           <!-- Structured Supabase Data Layer & Core App -->
           <script src="jspdf.umd.min.js"></script>
           <script>if (!window.jspdf) { document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\/script>'); }</script>
-          <script src="supabase-config.js?v=20261209_1025"></script>
-          <script src="supabase-client.js?v=20261209_1025"></script>
-          <script src="data.js?v=20261209_1025"></script>
-          <script src="app.js?v=20261209_1025"></script>
+          <script src="supabase-config.js?v=20261209_1130"></script>
+          <script src="supabase-client.js?v=20261209_1130"></script>
+          <script src="data.js?v=20261209_1130"></script>
+          <script src="app.js?v=20261209_1130"></script>
 </body>
 
 </html>

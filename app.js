@@ -3419,6 +3419,13 @@
         activeScreen = 'module';
       }
 
+      const progLabel = document.getElementById('sidebarProgrammeLabel');
+      const progSelectWrap = document.getElementById('sidebarProgrammeSelectWrap');
+      const roleCard = document.getElementById('sidebarRoleCard');
+      if (progLabel) progLabel.textContent = 'PROGRAMME';
+      if (progSelectWrap) progSelectWrap.style.display = '';
+      if (roleCard) roleCard.style.display = 'none';
+
       if (el.programmeSelect) {
         if (originalProgrammeSelectHTML && el.programmeSelect.innerHTML !== originalProgrammeSelectHTML) {
           el.programmeSelect.innerHTML = originalProgrammeSelectHTML;
@@ -3488,7 +3495,24 @@
         roleTitle = progMeta ? progMeta.title : 'Assigned Programme';
       }
 
-      // Restrict programmeSelect so interns ONLY see their assigned role
+      // Hide programme switcher dropdown completely for non-admins and show ONLY their assigned role card
+      const progLabel = document.getElementById('sidebarProgrammeLabel');
+      const progSelectWrap = document.getElementById('sidebarProgrammeSelectWrap');
+      const roleCard = document.getElementById('sidebarRoleCard');
+      const roleCardTitle = document.getElementById('sidebarRoleCardTitle');
+      const roleCardSub = document.getElementById('sidebarRoleCardSub');
+
+      if (progLabel) progLabel.textContent = 'YOUR ROLE';
+      if (progSelectWrap) progSelectWrap.style.display = 'none';
+      if (roleCard) {
+        roleCard.style.display = 'block';
+        if (roleCardTitle) roleCardTitle.textContent = isUnassigned ? 'Role Not Assigned' : roleTitle;
+        if (roleCardSub) {
+          const trackName = profile?.programme?.name || state.profile?.programmeName || (JD_PROGRAMME_MAP[assignedKey] ? (PROGRAMME_META[JD_PROGRAMME_MAP[assignedKey].baseTrack]?.name || '') : '');
+          roleCardSub.textContent = isUnassigned ? 'Contact Administrator' : (trackName && trackName.toLowerCase() !== roleTitle.toLowerCase() ? trackName : 'Assigned Track');
+        }
+      }
+
       if (el.programmeSelect) {
         if (isUnassigned) {
           el.programmeSelect.innerHTML = `<option value="" selected disabled>Role not assigned</option>`;
@@ -3848,16 +3872,33 @@
     if (typeof updateJdPermissionsUI === 'function') {
       updateJdPermissionsUI();
     }
-    if (!isCurrentUserAdmin() && el.programmeSelect) {
-      if (el.programmeSelect.options.length > 1 || !el.programmeSelect.disabled) {
-        const displayTitle = state.profile?.position || prog.title || 'Assigned Programme';
-        el.programmeSelect.innerHTML = `<option value="${escapeHtml(prog.id)}" selected>${escapeHtml(displayTitle)}</option>`;
-        el.programmeSelect.disabled = true;
-        el.programmeSelect.style.pointerEvents = 'none';
-        el.programmeSelect.style.cursor = 'default';
+    if (!isCurrentUserAdmin()) {
+      const progSelectWrap = document.getElementById('sidebarProgrammeSelectWrap');
+      const roleCard = document.getElementById('sidebarRoleCard');
+      const roleCardTitle = document.getElementById('sidebarRoleCardTitle');
+      const roleCardSub = document.getElementById('sidebarRoleCardSub');
+      const progLabel = document.getElementById('sidebarProgrammeLabel');
+      const displayTitle = state.profile?.position || prog.title || 'Assigned Role';
+      if (progLabel) progLabel.textContent = 'YOUR ROLE';
+      if (progSelectWrap) progSelectWrap.style.display = 'none';
+      if (roleCard) {
+        roleCard.style.display = 'block';
+        if (roleCardTitle) roleCardTitle.textContent = displayTitle;
+        if (roleCardSub) {
+          const trackName = state.profile?.programmeName || (JD_PROGRAMME_MAP[prog.id] ? (PROGRAMME_META[JD_PROGRAMME_MAP[prog.id].baseTrack]?.name || '') : '');
+          roleCardSub.textContent = (trackName && trackName.toLowerCase() !== displayTitle.toLowerCase()) ? trackName : 'Assigned Track';
+        }
       }
-      const progArrows = el.programmeSelect.parentElement && el.programmeSelect.parentElement.querySelector('.select-arrows');
-      if (progArrows) progArrows.style.display = 'none';
+      if (el.programmeSelect) {
+        if (el.programmeSelect.options.length > 1 || !el.programmeSelect.disabled) {
+          el.programmeSelect.innerHTML = `<option value="${escapeHtml(prog.id)}" selected>${escapeHtml(displayTitle)}</option>`;
+          el.programmeSelect.disabled = true;
+          el.programmeSelect.style.pointerEvents = 'none';
+          el.programmeSelect.style.cursor = 'default';
+        }
+        const progArrows = el.programmeSelect.parentElement && el.programmeSelect.parentElement.querySelector('.select-arrows');
+        if (progArrows) progArrows.style.display = 'none';
+      }
     }
     el.programmeSelect.value = prog.id;
     el.sidebarRoleBadge.textContent = prog.roleTag;
@@ -13023,100 +13064,69 @@
     return false;
   }
 
-  // Only Admins, HR staff, and HR Interns are authorized to access the Job Descriptions (JDs) section
-  function isAuthorizedForJdSection() {
-    // 1. Admin check
+  function canViewAllJds() {
     if (isCurrentUserAdmin()) return true;
-
     const role = (state?.profile?.role || '').toLowerCase().trim();
     const position = (state?.profile?.position || '').toLowerCase().trim();
-    const progKey = (currentProgrammeId || '').toLowerCase().trim();
-
-    if (role === 'admin') {
-      return true;
-    }
-
-    // Non-HR intern roles/positions must NEVER see JDs
-    if (
-      position.includes('data analyst') ||
-      position.includes('research') ||
-      position.includes('design') ||
-      position.includes('graphic') ||
-      position.includes('partnership') ||
-      position.includes('business development') ||
-      position.includes('policy')
-    ) {
-      return false;
-    }
-
-    // If active track/programme is NOT HR, non-admins cannot access JDs
-    if (progKey && !progKey.includes('hr') && !progKey.includes('human-resources')) {
-      return false;
-    }
-
-    // 2. HR staff check (role or staff position)
-    if (role === 'hr' || role === 'hr_admin' || role === 'hr and admin') {
-      return true;
-    }
+    if (role === 'admin' || role === 'hr' || role === 'hr_admin' || role === 'hr and admin') return true;
     if (position.includes('hr and admin') || position.includes('hr associate') || position.includes('hr manager') || position.includes('human resources associate')) {
       return true;
     }
-
-    // 3. HR Intern check (position must explicitly be HR Intern / Human Resources Intern)
-    if (position === 'hr intern' || position === 'human resources intern' || position.includes('hr intern') || position.includes('human resources intern')) {
-      return true;
-    }
-
     return false;
+  }
+
+  function isAuthorizedForJdSection() {
+    return true;
   }
 
   // Update UI visibility for JDs section across sidebar, dropdown, and module cards
   function updateJdPermissionsUI() {
-    const canSee = isAuthorizedForJdSection();
-    if (canSee) {
-      document.body.classList.add('can-view-jds');
-      if (el.navJobDescriptions) el.navJobDescriptions.style.display = 'flex';
-      const dropdownJd = document.getElementById('dropdownJdBtn');
-      if (dropdownJd) dropdownJd.style.display = 'flex';
-      const progJdCard = document.getElementById('programmeJdsCard');
-      if (progJdCard) progJdCard.style.display = 'block';
-    } else {
-      document.body.classList.remove('can-view-jds');
-      if (el.navJobDescriptions) el.navJobDescriptions.style.display = 'none';
-      const dropdownJd = document.getElementById('dropdownJdBtn');
-      if (dropdownJd) dropdownJd.style.display = 'none';
-      const progJdCard = document.getElementById('programmeJdsCard');
-      if (progJdCard) progJdCard.style.display = 'none';
+    const viewAll = canViewAllJds();
+    const assignedJds = getUserAssignedJds();
+    document.body.classList.add('can-view-jds');
+    if (el.navJobDescriptions) {
+      el.navJobDescriptions.style.display = 'flex';
+      const navText = el.navJobDescriptions.querySelector('.nav-item-text');
+      if (navText) navText.textContent = viewAll ? 'Job Descriptions' : 'My Role Details';
     }
+    const dropdownJd = document.getElementById('dropdownJdBtn');
+    if (dropdownJd) {
+      dropdownJd.style.display = 'flex';
+      const span = dropdownJd.querySelector('span');
+      if (span) span.textContent = viewAll ? 'Job Descriptions' : 'My Role Details';
+    }
+    const progJdCard = document.getElementById('programmeJdsCard');
+    if (progJdCard) progJdCard.style.display = assignedJds.length > 0 ? 'block' : 'none';
     if (el.sidebarJdCountBadge) {
-      const allJds = window.IKAAI_JOB_DESCRIPTIONS || [];
-      el.sidebarJdCountBadge.textContent = allJds.length;
+      el.sidebarJdCountBadge.textContent = assignedJds.length;
     }
   }
 
   function getUserAssignedJds() {
     const allJds = window.IKAAI_JOB_DESCRIPTIONS || [];
-    // Only Admins, HR, and HR Interns can see JDs, and they see all JDs
-    if (isAuthorizedForJdSection()) {
+    if (canViewAllJds()) {
       return allJds;
     }
-    return [];
+    // Non-admins / interns ONLY see their own assigned role's JD
+    const assignedKey = JD_PROGRAMME_MAP[currentProgrammeId]
+      ? currentProgrammeId
+      : (TRACK_TO_DEFAULT_JD[currentProgrammeId] || null);
+    let match = assignedKey ? allJds.find(j => j.id === assignedKey) : null;
+    if (!match && state?.profile?.position) {
+      const posLower = state.profile.position.toLowerCase().trim();
+      match = allJds.find(j => j.title.toLowerCase().includes(posLower) || posLower.includes(j.title.toLowerCase()));
+    }
+    return match ? [match] : [];
   }
 
   function renderJobDescriptionsScreen() {
     if (!el.jdsCardsGrid) return;
-    if (!isAuthorizedForJdSection()) {
-      if (el.jdsScreenView) el.jdsScreenView.style.display = 'none';
-      if (activeScreen === 'jobDescriptions') {
-        switchScreen('home');
-      }
-      return;
-    }
-    const availableJds = window.IKAAI_JOB_DESCRIPTIONS || [];
+    const viewAll = canViewAllJds();
+    const availableJds = getUserAssignedJds();
 
-    // Filter by category and search keyword (authorized users see all JDs)
+    // Filter by category and search keyword (only admins/HR staff see all JDs)
     const filtered = availableJds.filter(jd => {
-      const matchCat = (activeJdCategory === 'All') || (jd.category === activeJdCategory);
+      const matchCat = !viewAll || (activeJdCategory === 'All') || (jd.category === activeJdCategory);
       if (!matchCat) return false;
       if (!jdSearchQuery) return true;
       const q = jdSearchQuery.toLowerCase();
@@ -13128,30 +13138,37 @@
     });
 
     if (el.jdVisibleCount) {
-      el.jdVisibleCount.textContent = `Showing ${filtered.length} of ${availableJds.length} role specifications`;
+      el.jdVisibleCount.textContent = viewAll
+        ? `Showing ${filtered.length} of ${availableJds.length} role specifications`
+        : (availableJds.length ? `Your assigned role specification` : 'No role specification assigned yet');
     }
 
     if (el.sidebarJdCountBadge) {
       el.sidebarJdCountBadge.textContent = availableJds.length;
     }
 
-    // Render filter chips for all role categories
+    // Render filter chips only for Admins & HR staff (hide for interns)
     if (el.jdFilterChips) {
-      el.jdFilterChips.style.display = 'flex';
-      const categories = ['All', 'Research', 'HR & Admin', 'Data Analyst', 'Business Development', 'Social Media & Design'];
-      el.jdFilterChips.innerHTML = '';
-      categories.forEach(cat => {
-        const count = cat === 'All' ? availableJds.length : availableJds.filter(j => j.category === cat).length;
-        const chip = document.createElement('button');
-        chip.className = `filter-chip ${activeJdCategory === cat ? 'active' : ''}`;
-        chip.type = 'button';
-        chip.textContent = `${cat} (${count})`;
-        chip.onclick = () => {
-          activeJdCategory = cat;
-          renderJobDescriptionsScreen();
-        };
-        el.jdFilterChips.appendChild(chip);
-      });
+      if (!viewAll) {
+        el.jdFilterChips.style.display = 'none';
+        el.jdFilterChips.innerHTML = '';
+      } else {
+        el.jdFilterChips.style.display = 'flex';
+        const categories = ['All', 'Research', 'HR & Admin', 'Data Analyst', 'Business Development', 'Social Media & Design'];
+        el.jdFilterChips.innerHTML = '';
+        categories.forEach(cat => {
+          const count = cat === 'All' ? availableJds.length : availableJds.filter(j => j.category === cat).length;
+          const chip = document.createElement('button');
+          chip.className = `filter-chip ${activeJdCategory === cat ? 'active' : ''}`;
+          chip.type = 'button';
+          chip.textContent = `${cat} (${count})`;
+          chip.onclick = () => {
+            activeJdCategory = cat;
+            renderJobDescriptionsScreen();
+          };
+          el.jdFilterChips.appendChild(chip);
+        });
+      }
     }
 
     // Render cards
@@ -13201,14 +13218,12 @@
   }
 
   function openJdDetailById(jdId) {
-    if (!isAuthorizedForJdSection()) {
-      showToast('Access restricted: Only Admins, HR, and HR Interns can view Job Descriptions.');
-      switchScreen('module');
+    const allowedJds = getUserAssignedJds();
+    const jd = allowedJds.find(j => j.id === jdId);
+    if (!jd) {
+      showToast('Access restricted: You can only view your own assigned role specification.');
       return;
     }
-    const allJds = window.IKAAI_JOB_DESCRIPTIONS || [];
-    const jd = allJds.find(j => j.id === jdId);
-    if (!jd) return;
 
     if (el.jdGalleryView) el.jdGalleryView.style.display = 'none';
     if (el.jdDetailView) {
