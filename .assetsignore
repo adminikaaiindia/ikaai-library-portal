@@ -1,0 +1,16 @@
+# Exclude non-public repository files from Cloudflare Workers Static Assets
+.git
+.gitignore
+.nojekyll
+.agents
+docs
+scripts
+supabase
+README.md
+PROJECT_STATUS_REPORT.md
+netlify.toml
+vercel.json
+wrangler.jsonc
+supabase-config.example.js
+.assetsignore
+_headers
