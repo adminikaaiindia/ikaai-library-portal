@@ -4862,15 +4862,29 @@
     const progress = summary.progress || {};
     const exam = summary.exam || {};
     const isExamGraded = Boolean(exam && (exam.status === 'graded' || exam.grade));
-    const compPct = isExamGraded ? 100 : (progress.completion_percentage || 0);
-    const completedMods = progress.completed_modules || 0;
-    const totalMods = progress.total_modules || 0;
-    const modules = progress.modules || [];
+    const localProg = getCurrentProgramme();
+    const localMods = (localProg && Array.isArray(localProg.modules)) ? localProg.modules : [];
+    const useLocalFallback = !(progress.total_modules > 0) && localMods.length > 0;
+    const modules = useLocalFallback
+      ? localMods.map((m, idx) => {
+          const pct = calculateModuleCompletion(m);
+          const status = pct >= 100 ? 'completed' : (idx === 0 || calculateModuleCompletion(localMods[idx - 1]) >= 80 ? 'in_progress' : 'locked');
+          return { number: m.number !== undefined ? m.number : idx, title: m.title, status };
+        })
+      : (progress.modules || []);
+    const totalMods = useLocalFallback ? modules.length : (progress.total_modules || 0);
+    const completedMods = useLocalFallback ? modules.filter(m => m.status === 'completed').length : (progress.completed_modules || 0);
+    const compPct = isExamGraded ? 100 : (useLocalFallback ? calculateProgrammeCompletion(localProg) : (progress.completion_percentage || 0));
 
     const recentAnnouncements = attention.recent_announcements || [];
     const instructors = summary.instructors || [];
+    const userInitials = state.profile?.initials || (firstName ? firstName.slice(0, 2).toUpperCase() : 'IN');
+    const ringRadius = 35;
+    const ringCircumference = 2 * Math.PI * ringRadius;
+    const ringOffset = ringCircumference * (1 - Math.max(0, Math.min(100, compPct)) / 100);
+    const totalActionItems = unackDocs + unreadAnnouncements + unansweredReplies + unreadChat;
 
-    // Prioritized Daily Action Items (User's primary requirement: immediate clarity on what to do today)
+    // Prioritized Daily Action Items
     let task1Title = '';
     let task1Subtitle = '';
     let task1BtnLabel = '';
@@ -4879,22 +4893,22 @@
       task1Title = `Module ${nextStep.module_number}: ${nextStep.title}`;
       task1Subtitle = 'Active Coursework Study · Next priority';
       task1BtnLabel = nextStep.action_label || 'Resume Module';
-      task1Badge = '<span class="workbench-badge in_progress">Current</span>';
+      task1Badge = '<span class="modern-mod-pill in_progress">Current</span>';
     } else if (nextStep && nextStep.type === 'take_exam') {
       task1Title = 'Curriculum Coursework Complete';
       task1Subtitle = 'All modules completed · Ready for written evaluation';
       task1BtnLabel = 'Start Written Exam';
-      task1Badge = '<span class="workbench-badge completed">Completed</span>';
+      task1Badge = '<span class="modern-mod-pill completed">Completed</span>';
     } else if (nextStep && nextStep.type === 'programme_complete') {
       task1Title = 'Programme Coursework Complete';
       task1Subtitle = `Grade Awarded: ${nextStep.grade || 'Pass'}`;
       task1BtnLabel = 'View Certificate & Grade';
-      task1Badge = '<span class="workbench-badge completed">Finished</span>';
+      task1Badge = '<span class="modern-mod-pill completed">Finished</span>';
     } else {
       task1Title = `Curriculum Modules for ${progName}`;
-      task1Subtitle = 'Begin with Module 1 coursework';
+      task1Subtitle = totalMods > 0 ? `${completedMods} of ${totalMods} modules completed · Continue your track` : 'Begin with Module 0 coursework';
       task1BtnLabel = 'Explore Modules';
-      task1Badge = '<span class="workbench-badge in_progress">Ready</span>';
+      task1Badge = '<span class="modern-mod-pill in_progress">Ready</span>';
     }
 
     // Task 2: Written Examination
@@ -4907,25 +4921,25 @@
       task2Title = `Written Examination Evaluation · Grade: ${exam.grade || 'Passed'}`;
       task2Subtitle = `Graded on ${formatHomeDate(exam.graded_at)} · Instructor remarks available`;
       task2BtnLabel = 'View Grade Report';
-      task2Badge = '<span class="workbench-badge completed">Graded</span>';
+      task2Badge = '<span class="modern-mod-pill completed">Graded</span>';
       task2BtnId = 'homeViewGradeBtn';
     } else if (exam && exam.status === 'submitted') {
       task2Title = 'Written Examination Evaluation';
       task2Subtitle = `Submitted on ${formatHomeDate(exam.submitted_at)} · In grading queue`;
       task2BtnLabel = 'View Submission';
-      task2Badge = '<span class="workbench-badge in_progress">Under Review</span>';
+      task2Badge = '<span class="modern-mod-pill in_progress">Under Review</span>';
       task2BtnId = 'homeViewExamBtn';
-    } else if (nextStep && nextStep.type === 'take_exam') {
+    } else if ((nextStep && nextStep.type === 'take_exam') || (totalMods > 0 && completedMods >= totalMods)) {
       task2Title = 'Final Written Examination';
       task2Subtitle = 'All modules completed · Unlocked and ready to submit';
       task2BtnLabel = 'Start Exam Now';
-      task2Badge = '<span class="workbench-badge in_progress">Ready</span>';
+      task2Badge = '<span class="modern-mod-pill in_progress">Ready</span>';
       task2BtnId = 'homeViewExamBtn';
     } else {
       task2Title = 'Final Written Examination';
       task2Subtitle = 'Comprehensive evaluation unlocks after finishing all modules';
       task2BtnLabel = 'View Criteria';
-      task2Badge = '<span class="workbench-badge locked">Locked</span>';
+      task2Badge = '<span class="modern-mod-pill locked">Locked</span>';
       task2BtnId = 'homeViewExamBtn';
     }
 
@@ -4938,12 +4952,12 @@
       task3Title = `${unackDocs} Mandatory Document${unackDocs === 1 ? '' : 's'} Pending Sign-off`;
       task3Subtitle = 'Company compliance requirement · Digital acknowledgement required';
       task3BtnLabel = 'Review & Sign';
-      task3Badge = '<span class="workbench-badge in_progress">Action Required</span>';
+      task3Badge = '<span class="modern-mod-pill in_progress">Action Required</span>';
     } else {
       task3Title = 'Company Documents & Policies';
       task3Subtitle = 'All assigned organization documents are signed and up-to-date';
       task3BtnLabel = 'View Archive';
-      task3Badge = '<span class="workbench-badge completed">Compliant</span>';
+      task3Badge = '<span class="modern-mod-pill completed">Compliant</span>';
     }
 
     // Task 4: Communications & Inquiries
@@ -4956,98 +4970,144 @@
       task4Title = `${unansweredReplies} Instructor Response${unansweredReplies === 1 ? '' : 's'} Received`;
       task4Subtitle = 'New reply available in your instructor communication inbox';
       task4BtnLabel = 'View Reply';
-      task4Badge = '<span class="workbench-badge in_progress">New Reply</span>';
+      task4Badge = '<span class="modern-mod-pill in_progress">New Reply</span>';
       task4BtnId = 'homeAttInstructorMsg';
     } else if (unreadAnnouncements > 0) {
       task4Title = `${unreadAnnouncements} Programme Announcement${unreadAnnouncements === 1 ? '' : 's'}`;
       task4Subtitle = 'Recent official bulletin published for your cohort';
       task4BtnLabel = 'Read Notice';
-      task4Badge = '<span class="workbench-badge in_progress">New Bulletin</span>';
+      task4Badge = '<span class="modern-mod-pill in_progress">New Bulletin</span>';
       task4BtnId = 'homeAttAnnouncements';
     } else if (unreadChat > 0) {
       task4Title = `${unreadChat} Team Chat Message${unreadChat === 1 ? '' : 's'}`;
       task4Subtitle = 'Activity in your cohort discussion channels';
       task4BtnLabel = 'Open Chat';
-      task4Badge = '<span class="workbench-badge in_progress">Unread</span>';
+      task4Badge = '<span class="modern-mod-pill in_progress">Unread</span>';
       task4BtnId = 'homeAttChat';
     } else {
       task4Title = 'Direct Instructor Support Desk';
       task4Subtitle = 'Send questions or request guidance directly from your instructor';
       task4BtnLabel = 'Ask Question';
-      task4Badge = '<span class="workbench-badge completed">Available</span>';
+      task4Badge = '<span class="modern-mod-pill completed">Available</span>';
       task4BtnId = 'homeAttInstructorMsg';
     }
 
     container.innerHTML = `
-      <div class="workbench-dashboard">
-        <!-- Top Ribbon: Greeting & Tabular KPI Metrics -->
-        <div class="workbench-ribbon">
-          <div class="workbench-ribbon-left">
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <h1 class="workbench-ribbon-title">Welcome back, ${escapeHtml(firstName)}!</h1>
-              <span class="home-pill-badge">${escapeHtml(progName)}</span>
-            </div>
-            <div class="workbench-ribbon-meta">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-              <span>${escapeHtml(todayFormatted)}</span>
+      <div class="modern-dashboard-layout">
+        <!-- 1. Executive Command Center Hero Banner -->
+        <div class="modern-hero-banner">
+          <div class="modern-hero-left">
+            <div class="modern-hero-profile-row">
+              <div class="modern-hero-avatar">${escapeHtml(userInitials)}</div>
+              <div class="modern-hero-title-wrap">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                  <h1 class="modern-hero-title">Welcome back, ${escapeHtml(firstName)}!</h1>
+                  <span class="home-pill-badge">${escapeHtml(progName)}</span>
+                </div>
+                <div class="modern-hero-subtitle">
+                  <span class="modern-status-dot"></span>
+                  <span>Active Session</span>
+                  <span>&bull;</span>
+                  <span>${escapeHtml(todayFormatted)}</span>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div class="workbench-ribbon-kpis">
-            <div class="workbench-kpi-item" title="Curriculum modules completed">
-              <span class="workbench-kpi-num">${completedMods} / ${totalMods}</span>
-              <span class="workbench-kpi-lbl">Modules</span>
+          <div class="modern-hero-right">
+            <div class="modern-progress-ring-box" aria-label="Overall progress ${compPct}%">
+              <svg class="modern-progress-ring-svg" viewBox="0 0 84 84">
+                <circle class="modern-progress-ring-bg" cx="42" cy="42" r="${ringRadius}"></circle>
+                <circle class="modern-progress-ring-bar" cx="42" cy="42" r="${ringRadius}"
+                  stroke-dasharray="${ringCircumference.toFixed(1)}"
+                  stroke-dashoffset="${ringOffset.toFixed(1)}"></circle>
+              </svg>
+              <div class="modern-progress-ring-inner">
+                <span class="modern-progress-ring-val">${compPct}%</span>
+                <span class="modern-progress-ring-lbl">Done</span>
+              </div>
             </div>
-            <div class="workbench-kpi-item" title="Curriculum completion rate">
-              <span class="workbench-kpi-num">${compPct}%</span>
-              <span class="workbench-kpi-lbl">Progress</span>
+            <div class="modern-hero-progress-meta">
+              <span class="modern-hero-prog-title">${completedMods} of ${totalMods} Modules</span>
+              <span class="modern-hero-prog-desc">${isExamGraded ? `Exam Graded: ${escapeHtml(exam.grade || 'Pass')}` : (compPct >= 100 ? 'Ready for Final Exam' : 'Keep up your momentum')}</span>
+              <button type="button" class="modern-action-btn secondary" id="homeRefreshBtn" title="Refresh dashboard" style="margin-top:6px; padding:5px 12px; font-size:11.5px; width:fit-content;">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                Refresh
+              </button>
             </div>
-            <div class="workbench-kpi-item" title="Written exam evaluation status">
-              <span class="workbench-kpi-num" style="font-size:14px;">${isExamGraded ? (exam.grade || 'Pass') : (exam && exam.status === 'submitted' ? 'Review' : 'Pending')}</span>
-              <span class="workbench-kpi-lbl">Exam</span>
-            </div>
-            <div class="workbench-kpi-item" title="Pending items requiring your attention">
-              <span class="workbench-kpi-num">${unackDocs + unreadAnnouncements + unansweredReplies}</span>
-              <span class="workbench-kpi-lbl">Action Items</span>
-            </div>
-            <button type="button" class="home-refresh-btn" id="homeRefreshBtn" title="Refresh dashboard" aria-label="Refresh dashboard" style="height:38px;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
-              Refresh
-            </button>
           </div>
         </div>
 
-        <!-- 2-Column Workbench Grid -->
-        <div class="workbench-grid">
-          <!-- Left Column: Today's Schedule & Action Checklist (User #1 Priority) -->
-          <div class="workbench-panel">
-            <div class="workbench-panel-header">
-              <div class="workbench-panel-title-wrap">
+        <!-- 2. Four Interactive KPI Micro-Cards -->
+        <div class="modern-kpi-grid">
+          <div class="modern-kpi-card" id="homeAttModulesKpi" role="button" tabindex="0">
+            <div class="modern-kpi-icon-box emerald">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+            </div>
+            <div class="modern-kpi-body">
+              <span class="modern-kpi-val">${completedMods} / ${totalMods}</span>
+              <span class="modern-kpi-lbl">Modules Completed</span>
+            </div>
+          </div>
+
+          <div class="modern-kpi-card" id="homeAttProgressKpi" role="button" tabindex="0">
+            <div class="modern-kpi-icon-box blue">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+            </div>
+            <div class="modern-kpi-body">
+              <span class="modern-kpi-val">${compPct}%</span>
+              <span class="modern-kpi-lbl">Track Mastery</span>
+            </div>
+          </div>
+
+          <div class="modern-kpi-card" id="homeAttExamKpi" role="button" tabindex="0">
+            <div class="modern-kpi-icon-box amber">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+            </div>
+            <div class="modern-kpi-body">
+              <span class="modern-kpi-val" style="font-size:18px;">${isExamGraded ? escapeHtml(exam.grade || 'Pass') : (exam && exam.status === 'submitted' ? 'In Review' : (compPct >= 100 ? 'Unlocked' : 'Pending'))}</span>
+              <span class="modern-kpi-lbl">Evaluation Gate</span>
+            </div>
+          </div>
+
+          <div class="modern-kpi-card" id="homeAttInboxKpi" role="button" tabindex="0">
+            <div class="modern-kpi-icon-box purple">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+            </div>
+            <div class="modern-kpi-body">
+              <span class="modern-kpi-val">${totalActionItems}</span>
+              <span class="modern-kpi-lbl">Items Pending</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Main 2-Column Split: Today's Flight Plan vs Curriculum Matrix -->
+        <div class="modern-main-grid">
+          <!-- Left Column: Today's Flight Plan & Action Checklist -->
+          <div class="modern-section-panel">
+            <div class="modern-section-header">
+              <div class="modern-section-title-wrap">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="color:var(--accent-primary);" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
-                <h2 class="workbench-panel-title">Today's Schedule &amp; Action Checklist</h2>
+                <h2 class="modern-section-title">Today's Flight Plan &amp; Action Checklist</h2>
               </div>
-              <span style="font-size:12px; font-weight:700; color:var(--text-muted); font-variant-numeric:tabular-nums;">
-                ${completedMods + (isExamGraded ? 1 : 0) + (unackDocs === 0 ? 1 : 0)} of ${totalMods + 2} Completed
-              </span>
+              <span class="modern-mod-pill completed">${completedMods + (isExamGraded ? 1 : 0) + (unackDocs === 0 ? 1 : 0)} / ${totalMods + 2} Done</span>
             </div>
 
-            <div class="workbench-checklist">
+            <div class="modern-task-list">
               <!-- Task 1: Academic Module Coursework -->
-              <div class="workbench-task-row is-primary">
-                <div class="workbench-task-left">
-                  <div class="workbench-task-icon" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-                  </div>
-                  <div class="workbench-task-info">
-                    <div style="display:flex; align-items:center; gap:8px;">
-                      <span class="workbench-task-title">${escapeHtml(task1Title)}</span>
+              <div class="modern-task-card task-primary">
+                <div class="modern-task-left">
+                  <div>
+                    <div class="modern-task-badge-row">
+                      <span class="modern-task-category">Curriculum</span>
                       ${task1Badge}
                     </div>
-                    <span class="workbench-task-subtitle">${escapeHtml(task1Subtitle)}</span>
+                    <div class="modern-task-title">${escapeHtml(task1Title)}</div>
+                    <p class="modern-task-desc">${escapeHtml(task1Subtitle)}</p>
                   </div>
                 </div>
-                <div class="workbench-task-action">
-                  <button type="button" class="workbench-btn-primary" id="homeNextStepBtn">
+                <div class="modern-task-action">
+                  <button type="button" class="modern-action-btn primary" id="homeNextStepBtn">
                     ${escapeHtml(task1BtnLabel)}
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
                   </button>
@@ -5055,21 +5115,19 @@
               </div>
 
               <!-- Task 2: Written Examination -->
-              <div class="workbench-task-row">
-                <div class="workbench-task-left">
-                  <div class="workbench-task-icon amber" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-                  </div>
-                  <div class="workbench-task-info">
-                    <div style="display:flex; align-items:center; gap:8px;">
-                      <span class="workbench-task-title">${escapeHtml(task2Title)}</span>
+              <div class="modern-task-card task-amber">
+                <div class="modern-task-left">
+                  <div>
+                    <div class="modern-task-badge-row">
+                      <span class="modern-task-category" style="color:#f59e0b;">Assessment</span>
                       ${task2Badge}
                     </div>
-                    <span class="workbench-task-subtitle">${escapeHtml(task2Subtitle)}</span>
+                    <div class="modern-task-title">${escapeHtml(task2Title)}</div>
+                    <p class="modern-task-desc">${escapeHtml(task2Subtitle)}</p>
                   </div>
                 </div>
-                <div class="workbench-task-action">
-                  <button type="button" class="workbench-btn-secondary" id="${task2BtnId}">
+                <div class="modern-task-action">
+                  <button type="button" class="modern-action-btn secondary" id="${task2BtnId}">
                     ${escapeHtml(task2BtnLabel)}
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
                   </button>
@@ -5077,21 +5135,19 @@
               </div>
 
               <!-- Task 3: Compliance & Documents -->
-              <div class="workbench-task-row">
-                <div class="workbench-task-left">
-                  <div class="workbench-task-icon blue" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
-                  </div>
-                  <div class="workbench-task-info">
-                    <div style="display:flex; align-items:center; gap:8px;">
-                      <span class="workbench-task-title">${escapeHtml(task3Title)}</span>
+              <div class="modern-task-card task-blue">
+                <div class="modern-task-left">
+                  <div>
+                    <div class="modern-task-badge-row">
+                      <span class="modern-task-category" style="color:#0284c7;">Compliance</span>
                       ${task3Badge}
                     </div>
-                    <span class="workbench-task-subtitle">${escapeHtml(task3Subtitle)}</span>
+                    <div class="modern-task-title">${escapeHtml(task3Title)}</div>
+                    <p class="modern-task-desc">${escapeHtml(task3Subtitle)}</p>
                   </div>
                 </div>
-                <div class="workbench-task-action">
-                  <button type="button" class="workbench-btn-secondary" id="homeAttDocuments">
+                <div class="modern-task-action">
+                  <button type="button" class="modern-action-btn secondary" id="homeAttDocuments">
                     ${escapeHtml(task3BtnLabel)}
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
                   </button>
@@ -5099,21 +5155,19 @@
               </div>
 
               <!-- Task 4: Inquiries & Bulletins -->
-              <div class="workbench-task-row">
-                <div class="workbench-task-left">
-                  <div class="workbench-task-icon purple" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 17 4 12 9 7"></polyline><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg>
-                  </div>
-                  <div class="workbench-task-info">
-                    <div style="display:flex; align-items:center; gap:8px;">
-                      <span class="workbench-task-title">${escapeHtml(task4Title)}</span>
+              <div class="modern-task-card task-purple">
+                <div class="modern-task-left">
+                  <div>
+                    <div class="modern-task-badge-row">
+                      <span class="modern-task-category" style="color:#7c3aed;">Support &amp; Comms</span>
                       ${task4Badge}
                     </div>
-                    <span class="workbench-task-subtitle">${escapeHtml(task4Subtitle)}</span>
+                    <div class="modern-task-title">${escapeHtml(task4Title)}</div>
+                    <p class="modern-task-desc">${escapeHtml(task4Subtitle)}</p>
                   </div>
                 </div>
-                <div class="workbench-task-action">
-                  <button type="button" class="workbench-btn-secondary" id="${task4BtnId}">
+                <div class="modern-task-action">
+                  <button type="button" class="modern-action-btn secondary" id="${task4BtnId}">
                     ${escapeHtml(task4BtnLabel)}
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
                   </button>
@@ -5122,21 +5176,21 @@
             </div>
           </div>
 
-          <!-- Right Column: Curriculum Matrix & Faculty Desk -->
-          <div style="display:flex; flex-direction:column; gap:16px;">
+          <!-- Right Column: Curriculum Matrix & Bulletins -->
+          <div style="display:flex; flex-direction:column; gap:18px;">
             <!-- Panel 1: Curriculum Matrix -->
-            <div class="workbench-panel">
-              <div class="workbench-panel-header">
-                <div class="workbench-panel-title-wrap">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent-primary);" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-                  <h3 class="workbench-panel-title">Curriculum Matrix</h3>
+            <div class="modern-section-panel">
+              <div class="modern-section-header">
+                <div class="modern-section-title-wrap">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--accent-primary);" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                  <h3 class="modern-section-title">Curriculum Matrix</h3>
                 </div>
-                <span class="home-pill-badge" style="font-size:11px; padding:2px 8px;">${completedMods} / ${totalMods} Done</span>
+                <span class="home-pill-badge" style="font-size:11px; padding:3px 10px;">${completedMods} / ${totalMods} Done</span>
               </div>
 
-              <div class="workbench-module-list">
+              <div class="modern-curriculum-list">
                 ${modules.length === 0 ? `
-                  <div style="padding:16px; text-align:center; font-size:12.5px; color:var(--text-muted);">No curriculum modules available.</div>
+                  <div style="padding:18px; text-align:center; font-size:13px; color:var(--text-muted);">No curriculum modules available.</div>
                 ` : modules.map((m, idx) => {
                   const isCompleted = m.status === 'completed';
                   const isInProgress = m.status === 'in_progress';
@@ -5145,51 +5199,47 @@
                   const isCurrent = isInProgress || (!isCompleted && idx === 0);
 
                   return `
-                    <div class="workbench-module-row home-module-row ${statusClass} ${isCurrent ? 'is-current' : ''}" data-module-num="${escapeHtml(m.number)}" role="button" tabindex="0" aria-label="Module ${escapeHtml(m.number)}: ${escapeHtml(m.title)}, ${statusLabel}">
-                      <div class="workbench-module-left">
-                        <span class="workbench-mod-num">${escapeHtml(String(m.number).padStart(2, '0'))}</span>
-                        <span class="workbench-mod-title">${escapeHtml(m.title)}</span>
+                    <div class="modern-module-row home-module-row ${statusClass} ${isCurrent ? 'is-current' : ''}" data-module-num="${escapeHtml(m.number)}" role="button" tabindex="0" aria-label="Module ${escapeHtml(m.number)}: ${escapeHtml(m.title)}, ${statusLabel}">
+                      <div class="modern-module-left">
+                        <span class="modern-mod-icon-bubble">${isCompleted ? '✓' : escapeHtml(String(m.number).padStart(2, '0'))}</span>
+                        <span class="modern-mod-title">${escapeHtml(m.title)}</span>
                       </div>
-                      <span class="workbench-badge ${statusClass}">${statusLabel}</span>
+                      <span class="modern-mod-pill ${statusClass}">${statusLabel}</span>
                     </div>
                   `;
                 }).join('')}
               </div>
             </div>
 
-            <!-- Panel 2: Faculty & Announcements Desk -->
-            <div class="workbench-panel">
-              <div class="workbench-panel-header">
-                <div class="workbench-panel-title-wrap">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent-primary);" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
-                  <h3 class="workbench-panel-title">Bulletins &amp; Faculty</h3>
+            <!-- Panel 2: Bulletins & Faculty -->
+            <div class="modern-section-panel">
+              <div class="modern-section-header">
+                <div class="modern-section-title-wrap">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--accent-primary);" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                  <h3 class="modern-section-title">Bulletins &amp; Faculty</h3>
                 </div>
-                <button type="button" class="btn-change-rating" id="homeViewAllAnnouncementsBtn" style="font-size:11px; padding:2px 8px; border-radius:4px;">All Notices</button>
+                <button type="button" class="modern-action-btn secondary" id="homeViewAllAnnouncementsBtn" style="font-size:11.5px; padding:4px 12px;">All Notices</button>
               </div>
 
-              <!-- Latest announcements -->
-              <div style="display:flex; flex-direction:column; gap:6px;">
+              <div style="display:flex; flex-direction:column; gap:8px;">
                 ${recentAnnouncements.length === 0 ? `
-                  <div style="font-size:12px; color:var(--text-muted); padding:6px 0;">No active announcements.</div>
+                  <div style="font-size:12.5px; color:var(--text-muted); padding:6px 0;">No active announcements right now.</div>
                 ` : recentAnnouncements.slice(0, 2).map(a => `
-                  <div class="home-announcement-item" data-announcement-id="${a.id}" role="button" tabindex="0" style="padding:6px 10px; background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:6px; font-size:12px; cursor:pointer;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                      <span style="font-weight:600; color:var(--text-primary);">${escapeHtml(a.title)}</span>
-                      <span style="font-size:10.5px; color:var(--text-muted); flex-shrink:0;">${formatHomeDate(a.publish_at)}</span>
-                    </div>
+                  <div class="home-announcement-item" data-announcement-id="${a.id}" role="button" tabindex="0" style="padding:10px 12px; background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:10px; font-size:12.5px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                    <span style="font-weight:600; color:var(--text-primary);">${escapeHtml(a.title)}</span>
+                    <span style="font-size:11px; color:var(--text-muted); flex-shrink:0;">${formatHomeDate(a.publish_at)}</span>
                   </div>
                 `).join('')}
               </div>
 
-              <!-- Instructors List -->
               ${instructors.length > 0 ? `
-                <div style="border-top:1px solid var(--border-subtle); padding-top:10px; margin-top:4px; display:flex; flex-direction:column; gap:6px;">
+                <div style="border-top:1px solid var(--border-subtle); padding-top:12px; margin-top:4px; display:flex; flex-direction:column; gap:8px;">
                   <span style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-muted);">Assigned Faculty</span>
-                  <div style="display:flex; flex-direction:column; gap:6px;">
+                  <div style="display:flex; flex-direction:column; gap:8px;">
                     ${instructors.map(inst => `
-                      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 10px; background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:6px;">
-                        <span style="font-size:12.5px; font-weight:600; color:var(--text-primary);">${escapeHtml(inst.name)}</span>
-                        <button type="button" class="home-instructor-msg-btn workbench-btn-secondary" data-instructor-id="${inst.id}" style="height:28px; font-size:11.5px; padding:0 8px;">Message</button>
+                      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:10px;">
+                        <span style="font-size:13px; font-weight:600; color:var(--text-primary);">${escapeHtml(inst.name)}</span>
+                        <button type="button" class="home-instructor-msg-btn modern-action-btn secondary" data-instructor-id="${inst.id}" style="padding:5px 12px; font-size:11.5px;">Message</button>
                       </div>
                     `).join('')}
                   </div>
@@ -5201,22 +5251,36 @@
       </div>
     `;
 
+    // Wire KPI card clicks
+    const kpiModules = container.querySelector('#homeAttModulesKpi');
+    if (kpiModules) attachAccessibleAction(kpiModules, () => switchScreen('module'));
+    const kpiProgress = container.querySelector('#homeAttProgressKpi');
+    if (kpiProgress) attachAccessibleAction(kpiProgress, () => switchScreen('module'));
+    const kpiExam = container.querySelector('#homeAttExamKpi');
+    if (kpiExam) attachAccessibleAction(kpiExam, () => switchScreen(isExamGraded ? 'grade' : 'exam'));
+    const kpiInbox = container.querySelector('#homeAttInboxKpi');
+    if (kpiInbox) attachAccessibleAction(kpiInbox, () => switchScreen(unackDocs > 0 ? 'companyResources' : (unreadAnnouncements > 0 ? 'announcements' : 'messages')));
+
     // Wire clicks & keyboard support
     const nextStepBtn = container.querySelector('#homeNextStepBtn');
-    if (nextStepBtn && nextStep) {
+    if (nextStepBtn) {
       nextStepBtn.addEventListener('click', () => {
-        if (nextStep.type === 'module') {
+        if (nextStep && nextStep.type === 'module') {
           const prog = getCurrentProgramme();
           const targetIndex = (prog.modules || []).findIndex(m => m.number == nextStep.module_number);
           currentModuleIndex = targetIndex >= 0 ? targetIndex : 0;
           expandedModules.add(currentModuleIndex);
           switchScreen('module');
-        } else if (nextStep.type === 'take_exam' || nextStep.type === 'exam_waiting') {
+        } else if (nextStep && (nextStep.type === 'take_exam' || nextStep.type === 'exam_waiting')) {
           switchScreen('exam');
-        } else if (nextStep.type === 'programme_complete') {
+        } else if (nextStep && nextStep.type === 'programme_complete') {
           switchScreen('grade');
-        } else if (nextStep.type === 'pending_setup') {
+        } else if (nextStep && nextStep.type === 'pending_setup') {
           switchScreen('companyResources');
+        } else {
+          currentModuleIndex = 0;
+          expandedModules.add(0);
+          switchScreen('module');
         }
       });
     }
@@ -12598,8 +12662,8 @@
         }
       }
 
-      // Update completion percentage from view
-      if (comp && comp.completion_percentage !== undefined) {
+      // Update completion percentage from view only when backend has seeded modules
+      if (comp && comp.completion_percentage !== undefined && (comp.total_modules > 0 || (modules && modules.length > 0))) {
         if (el.sidebarProgressPercent) el.sidebarProgressPercent.textContent = `${comp.completion_percentage}%`;
         if (el.sidebarProgressBar) el.sidebarProgressBar.style.width = `${comp.completion_percentage}%`;
       }
