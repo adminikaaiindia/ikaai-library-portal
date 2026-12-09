@@ -3424,9 +3424,12 @@
           el.programmeSelect.innerHTML = originalProgrammeSelectHTML;
         }
         el.programmeSelect.disabled = false;
+        el.programmeSelect.style.pointerEvents = '';
         el.programmeSelect.style.cursor = 'pointer';
         el.programmeSelect.title = 'Switch programme track (Admin access)';
         if (currentProgrammeId) el.programmeSelect.value = currentProgrammeId;
+        const progArrows = el.programmeSelect.parentElement && el.programmeSelect.parentElement.querySelector('.select-arrows');
+        if (progArrows) progArrows.style.display = '';
       }
     } else {
       try { document.body.classList.remove('is-admin'); } catch (e) { }
@@ -3493,8 +3496,11 @@
           el.programmeSelect.innerHTML = `<option value="${escapeHtml(assignedKey)}" selected>${escapeHtml(roleTitle)}</option>`;
         }
         el.programmeSelect.disabled = true;
+        el.programmeSelect.style.pointerEvents = 'none';
         el.programmeSelect.style.cursor = 'default';
         el.programmeSelect.title = isUnassigned ? 'Role not assigned: Contact Administrator' : `Assigned Role: ${roleTitle} (Managed by Admin)`;
+        const progArrows = el.programmeSelect.parentElement && el.programmeSelect.parentElement.querySelector('.select-arrows');
+        if (progArrows) progArrows.style.display = 'none';
       }
 
       // Synchronize role badge
@@ -3841,6 +3847,17 @@
     }
     if (typeof updateJdPermissionsUI === 'function') {
       updateJdPermissionsUI();
+    }
+    if (!isCurrentUserAdmin() && el.programmeSelect) {
+      if (el.programmeSelect.options.length > 1 || !el.programmeSelect.disabled) {
+        const displayTitle = state.profile?.position || prog.title || 'Assigned Programme';
+        el.programmeSelect.innerHTML = `<option value="${escapeHtml(prog.id)}" selected>${escapeHtml(displayTitle)}</option>`;
+        el.programmeSelect.disabled = true;
+        el.programmeSelect.style.pointerEvents = 'none';
+        el.programmeSelect.style.cursor = 'default';
+      }
+      const progArrows = el.programmeSelect.parentElement && el.programmeSelect.parentElement.querySelector('.select-arrows');
+      if (progArrows) progArrows.style.display = 'none';
     }
     el.programmeSelect.value = prog.id;
     el.sidebarRoleBadge.textContent = prog.roleTag;
@@ -12573,7 +12590,7 @@
     const fullName = liveProfile?.full_name || liveProfile?.display_name || liveUser?.user_metadata?.full_name || p.name || 'User';
     const email = liveUser?.email || liveProfile?.email || p.email || '--';
     const roleKey = (liveProfile?.role || p.role || 'learner').toLowerCase();
-    const roleFormatted = roleKey === 'admin' ? 'Administrator' : (roleKey === 'instructor' ? 'Full-Time' : 'Intern / Learner');
+    const roleFormatted = roleKey === 'admin' ? 'Administrator' : (roleKey === 'instructor' ? 'Full Time' : 'Intern');
     const programmeName = liveProfile?.programme?.name || p.programmeName || 'Unassigned';
     const branch = liveProfile?.branch || p.branch || 'Ikaai HQ - New Delhi / Remote';
     const position = liveProfile?.position || p.position || 'Not specified';
@@ -15663,10 +15680,24 @@
       document.documentElement.classList.add('has-portal-session');
     } catch (e) { }
 
+    const prevEmail = (state.profile.email || '').trim().toLowerCase();
+    const nextEmail = (userData.email || '').trim().toLowerCase();
+    if (nextEmail && prevEmail && prevEmail !== nextEmail) {
+      state.profile.role = 'Intern';
+      state.profile.programme_id = null;
+      state.profile.job_id = null;
+      state.profile.position = null;
+      state.profile.programmeName = null;
+    }
+
     if (userData.id) state.profile.id = userData.id;
     if (userData.name) state.profile.name = userData.name;
     if (userData.email) state.profile.email = userData.email;
-    if (userData.role) state.profile.role = userData.role;
+    if (userData.role) {
+      state.profile.role = userData.role;
+    } else if (nextEmail && nextEmail !== 'akshayikaai@gmail.com' && nextEmail !== 'admin.ikaaiindia@gmail.com') {
+      state.profile.role = 'Intern';
+    }
 
     const userEmail = (userData.email || state.profile.email || '').trim().toLowerCase();
 
@@ -15762,16 +15793,38 @@
             state.profile.avatar_url = profile.avatar_url || state.profile.avatar_url;
             if (isExplicitRootAdmin) {
               state.profile.programme_id = null;
+              state.profile.job_id = null;
             } else {
-              if (profile.programme_id) state.profile.programme_id = profile.programme_id;
+              state.profile.programme_id = profile.programme_id || accessCheck.programmeId || null;
+              state.profile.job_id = profile.job_id || accessCheck.jobId || null;
               if (profile.programme) state.profile.programmeName = profile.programme.name;
             }
             applyRolePermissions(profile);
-          } else if (accessCheck.role || isExplicitRootAdmin) {
-            state.profile.role = isExplicitRootAdmin ? 'admin' : (accessCheck.role === 'learner' ? 'Intern' : accessCheck.role);
+          } else {
+            state.profile.role = isExplicitRootAdmin ? 'admin' : (accessCheck.role === 'learner' ? 'Intern' : (accessCheck.role || 'Intern'));
             state.profile.position = isExplicitRootAdmin ? 'Administrator' : (accessCheck.position || state.profile.position);
-            applyRolePermissions({ role: state.profile.role, position: state.profile.position });
+            state.profile.programme_id = isExplicitRootAdmin ? null : (accessCheck.programmeId || null);
+            state.profile.job_id = isExplicitRootAdmin ? null : (accessCheck.jobId || null);
+            applyRolePermissions({
+              email: userEmailClean,
+              role: state.profile.role,
+              programme_id: state.profile.programme_id,
+              job_id: state.profile.job_id,
+              position: state.profile.position
+            });
           }
+
+          try {
+            localStorage.setItem('ikaai_portal_session', JSON.stringify({
+              id: userData.id,
+              email: userEmailClean,
+              name: state.profile.name,
+              role: state.profile.role,
+              programme_id: state.profile.programme_id || null,
+              job_id: state.profile.job_id || null,
+              position: state.profile.position || null
+            }));
+          } catch (e) { }
 
           saveState();
           updateUserAvatarUI();
