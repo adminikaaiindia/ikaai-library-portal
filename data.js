@@ -1127,7 +1127,7 @@
       const cleanEmail = (email || '').trim().toLowerCase();
       if (!cleanEmail) return { accessStatus: 'pending' };
 
-      if (cleanEmail === 'akshayikaai@gmail.com' || cleanEmail === 'admin.ikaaiindia@gmail.com') {
+      if (cleanEmail === 'admin.ikaaiindia@gmail.com') {
         return {
           accessStatus: 'active',
           role: 'admin',

@@ -3398,7 +3398,7 @@
 
   function applyRolePermissions(profile) {
     const userEmail = (state?.user?.email || state?.profile?.email || profile?.email || '').toLowerCase().trim();
-    const isRootAdmin = (userEmail === 'akshayikaai@gmail.com' || userEmail === 'admin.ikaaiindia@gmail.com');
+    const isRootAdmin = (userEmail === 'admin.ikaaiindia@gmail.com');
     const rawRole = isRootAdmin ? 'admin' : (profile?.role || state.profile?.role || 'intern').toLowerCase().trim();
     const cleanRole = (rawRole === 'learner') ? 'intern' : rawRole;
     const isAdmin = (cleanRole === 'admin');
@@ -11813,7 +11813,7 @@
 
       // Only the primary organization root accounts are strictly protected from deletion/revocation
       const userEmail = (u.email || '').trim().toLowerCase();
-      const isRootAdmin = userEmail === 'admin.ikaaiindia@gmail.com' || userEmail === 'akshayikaai@gmail.com';
+      const isRootAdmin = userEmail === 'admin.ikaaiindia@gmail.com';
 
       // Actions buttons
       let actionButtons = '';
@@ -11966,7 +11966,7 @@
     currentModalUser = user;
 
     const userEmail = (user.email || '').trim().toLowerCase();
-    const isRootAdmin = userEmail === 'admin.ikaaiindia@gmail.com' || userEmail === 'akshayikaai@gmail.com';
+    const isRootAdmin = userEmail === 'admin.ikaaiindia@gmail.com';
 
     const userIdEl = el.adminEditUserId || document.getElementById('adminEditUserId');
     if (userIdEl) userIdEl.value = user.profile_id || user.id || user.invite_id || '';
@@ -12412,7 +12412,7 @@
       el.adminDeleteModalUserBtn.addEventListener('click', async () => {
         if (!currentModalUser) return;
         const targetEmail = (currentModalUser.email || '').trim().toLowerCase();
-        const isRootAdmin = targetEmail === 'admin.ikaaiindia@gmail.com' || targetEmail === 'akshayikaai@gmail.com';
+        const isRootAdmin = targetEmail === 'admin.ikaaiindia@gmail.com';
 
         if (isRootAdmin) {
           alert('The primary administrator account is protected and cannot be deleted.');
@@ -13049,7 +13049,7 @@
 
   function isCurrentUserAdmin() {
     const email = (state?.user?.email || state?.profile?.email || '').toLowerCase().trim();
-    if (email === 'akshayikaai@gmail.com' || email === 'admin.ikaaiindia@gmail.com') return true;
+    if (email === 'admin.ikaaiindia@gmail.com') return true;
     const role = (state && state.profile && state.profile.role ? state.profile.role : '').toLowerCase();
     if (role === 'admin') return true;
     try {
@@ -15710,7 +15710,7 @@
     if (userData.email) state.profile.email = userData.email;
     if (userData.role) {
       state.profile.role = userData.role;
-    } else if (nextEmail && nextEmail !== 'akshayikaai@gmail.com' && nextEmail !== 'admin.ikaaiindia@gmail.com') {
+    } else if (nextEmail && nextEmail !== 'admin.ikaaiindia@gmail.com') {
       state.profile.role = 'Intern';
     }
 
@@ -15798,7 +15798,7 @@
 
           const profile = await window.DataLayer.getProfile(userData.id);
           const userEmailClean = (userData.email || userEmail || '').trim().toLowerCase();
-          const isExplicitRootAdmin = (userEmailClean === 'akshayikaai@gmail.com' || userEmailClean === 'admin.ikaaiindia@gmail.com');
+          const isExplicitRootAdmin = (userEmailClean === 'admin.ikaaiindia@gmail.com');
           if (profile) {
             state.profile.role = isExplicitRootAdmin ? 'admin' : (profile.role === 'learner' ? 'Intern' : (profile.role || accessCheck.role || 'Intern'));
             state.profile.name = profile.full_name || profile.display_name || state.profile.name;
