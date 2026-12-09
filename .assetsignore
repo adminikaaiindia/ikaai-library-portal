@@ -1,11 +1,19 @@
-# Exclude non-public repository files from Cloudflare Workers Static Assets
-.git
+# Exclude non-public and oversized (>25 MiB) files from Cloudflare Workers Static Assets
+.git/
+.git/**
 .gitignore
 .nojekyll
-.agents
-docs
-scripts
-supabase
+.agents/
+.agents/**
+docs/
+docs/**
+scripts/
+scripts/**
+supabase/
+supabase/**
+media/
+media/**
+*.mp4
 README.md
 PROJECT_STATUS_REPORT.md
 netlify.toml
